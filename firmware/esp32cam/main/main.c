@@ -22,7 +22,7 @@
 #define WIFI_CONNECTED_BIT BIT0
 #define LED_GPIO 4 /* LED-flash на плате ESP32-CAM (AI-Thinker) */
 
-#define PI_PROBE_URL "http://10.42.0.1:8080/firmware/esp32/VERSION"
+#define PI_PROBE_URL "http://10.42.0.1:8080/firmware/esp32cam/VERSION"
 #define PI_PROBE_PERIOD_MS 30000
 #define UDP_PORT 5000
 
