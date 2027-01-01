@@ -1,0 +1,7 @@
+[Unit]
+Description=fox-rover: ensure uap0 + rover-ap are up
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/uap0-watch.sh

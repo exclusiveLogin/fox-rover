@@ -8,6 +8,7 @@
 
 #include "esp_app_desc.h"
 #include "esp_event.h"
+#include "esp_http_client.h"
 #include "esp_http_server.h"
 #include "esp_https_ota.h"
 #include "esp_log.h"
@@ -15,8 +16,12 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "esp_wifi.h"
+#include "lwip/inet.h"
+#include "lwip/sockets.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
+
+#include "led.h"
 
 #define TAG "fox_rover"
 
@@ -33,11 +38,13 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         ESP_LOGW(TAG, "wifi: disconnected, reconnecting");
         xEventGroupClearBits(s_wifi_events, WIFI_CONNECTED_BIT);
+        led_set_wifi(false);
         esp_wifi_connect();
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *e = (ip_event_got_ip_t *)data;
         ESP_LOGI(TAG, "wifi: got ip " IPSTR, IP2STR(&e->ip_info.ip));
         xEventGroupSetBits(s_wifi_events, WIFI_CONNECTED_BIT);
+        led_set_wifi(true);
     }
 }
 
@@ -91,6 +98,7 @@ static void ota_task(void *arg)
     s_ota_phase = 1;
     s_ota_read = 0;
     s_ota_total = -1;
+    led_blue_flash(150);
     ESP_LOGI(TAG, "ota: start %s", a->url);
 
     esp_http_client_config_t http = {
@@ -282,6 +290,81 @@ static httpd_handle_t start_http(void)
     return srv;
 }
 
+/* ── индикация и проба Pi ──────────────────────────────────────────── */
+
+#define PI_PROBE_URL "http://10.42.0.1:8080/firmware/VERSION"
+#define PI_PROBE_PERIOD_MS 30000
+#define UDP_PORT 5000
+
+/* Раз в 30 с дёргаем бек Pi (nginx): успех = зелёный, сам запрос = синяя вспышка. */
+static void pi_probe_task(void *arg)
+{
+    (void)arg;
+    bool prev = false;
+    while (1) {
+        esp_http_client_config_t cfg = {
+            .url = PI_PROBE_URL,
+            .timeout_ms = 3000,
+        };
+        esp_http_client_handle_t cl = esp_http_client_init(&cfg);
+        esp_err_t err = ESP_FAIL;
+        int status = 0;
+        if (cl) {
+            err = esp_http_client_perform(cl);
+            status = esp_http_client_get_status_code(cl);
+            esp_http_client_cleanup(cl);
+        }
+
+        bool ok = (err == ESP_OK && status == 200);
+        led_blue_flash(150);
+        led_set_link(ok);
+        if (ok != prev) {
+            ESP_LOGI(TAG, "pi probe: %s (status %d)", ok ? "ok" : "fail", status);
+            prev = ok;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(PI_PROBE_PERIOD_MS));
+    }
+}
+
+/* Заглушка UDP-обмена: любой датаграмм на :5000 → жёлтое мерцание + ответ "pong". */
+static void udp_task(void *arg)
+{
+    (void)arg;
+    int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (sock < 0) {
+        ESP_LOGE(TAG, "udp: socket failed");
+        vTaskDelete(NULL);
+        return;
+    }
+
+    struct sockaddr_in addr = {
+        .sin_family = AF_INET,
+        .sin_port = htons(UDP_PORT),
+        .sin_addr.s_addr = htonl(INADDR_ANY),
+    };
+    if (bind(sock, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+        ESP_LOGE(TAG, "udp: bind failed");
+        close(sock);
+        vTaskDelete(NULL);
+        return;
+    }
+    ESP_LOGI(TAG, "udp: listening on :%d", UDP_PORT);
+
+    char buf[128];
+    while (1) {
+        struct sockaddr_in from;
+        socklen_t flen = sizeof(from);
+        int n = recvfrom(sock, buf, sizeof(buf) - 1, 0, (struct sockaddr *)&from, &flen);
+        if (n > 0) {
+            buf[n] = '\0';
+            led_udp_pulse(600);
+            ESP_LOGI(TAG, "udp: got %d bytes from %s", n, inet_ntoa(from.sin_addr));
+            sendto(sock, "pong", 4, 0, (struct sockaddr *)&from, flen);
+        }
+    }
+}
+
 /* ── main ──────────────────────────────────────────────────────────── */
 
 static void confirm_boot(void)
@@ -310,8 +393,12 @@ void app_main(void)
     ESP_LOGI(TAG, "fox-rover %s on %s (idf %s)", app->version,
              running ? running->label : "?", app->idf_ver);
 
+    led_init();
+
     wifi_start();
     start_http();
+    xTaskCreate(pi_probe_task, "pi_probe", 4096, NULL, 4, NULL);
+    xTaskCreate(udp_task, "udp", 4096, NULL, 4, NULL);
 
     /* Подтверждаем образ сразу после того, как поднялись; при падении до этой точки
        загрузчик откатит предыдущий слот. */

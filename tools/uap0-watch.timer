@@ -1,0 +1,11 @@
+[Unit]
+Description=fox-rover: uap0 watchdog every 30s
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
