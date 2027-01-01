@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Сбор статистики качества линка до устройств через AP Pi (uap0)."""
+"""Сбор статистики качества линка до устройств через AP Pi (uap0).
+
+  sudo python3 tools/linktest.py 600   # секунды; отчёт в /tmp/linktest-<ts>.json
+"""
 import json
 import pathlib
 import re
@@ -9,9 +12,10 @@ import sys
 import time
 import urllib.request
 
-DUR = int(sys.argv[1]) if len(sys.argv) > 1 else 600
 REPO = pathlib.Path(__file__).resolve().parent.parent
 LEASES = pathlib.Path("/var/lib/NetworkManager/dnsmasq-uap0.leases")
+PING_EVERY = 2.0
+SLOW_EVERY = 10.0
 
 
 def load_devices():
@@ -34,16 +38,6 @@ def load_devices():
         if ip:
             out[d["id"]] = {"ip": ip, "mac": mac}
     return out
-
-
-DEVICES = load_devices()
-PING_EVERY = 2.0
-SLOW_EVERY = 10.0
-
-for d in DEVICES.values():
-    d["ping"] = []
-    d["http"] = []
-    d["station"] = []
 
 
 def ping(ip):
@@ -99,24 +93,6 @@ def station(mac):
     }
 
 
-t_start = time.monotonic()
-next_ping = t_start
-next_slow = t_start
-
-while time.monotonic() - t_start < DUR:
-    now = time.monotonic()
-    if now >= next_ping:
-        for d in DEVICES.values():
-            d["ping"].append(ping(d["ip"]))
-        next_ping = now + PING_EVERY
-    if now >= next_slow:
-        for d in DEVICES.values():
-            d["http"].append(http(d["ip"]))
-            d["station"].append(station(d["mac"]))
-        next_slow = now + SLOW_EVERY
-    time.sleep(0.2)
-
-
 def pct(vals, q):
     if not vals:
         return None
@@ -125,7 +101,7 @@ def pct(vals, q):
     return round(vals[idx], 1)
 
 
-def summarize(name, d):
+def summarize(name, d, dur):
     pings = d["ping"]
     ok = [p for p in pings if p is not None]
     http_ok = [h for h in d["http"] if h is not None]
@@ -143,7 +119,7 @@ def summarize(name, d):
 
     return {
         "name": name,
-        "duration_s": DUR,
+        "duration_s": dur,
         "ping": {
             "sent": len(pings),
             "lost": len(pings) - len(ok),
@@ -174,27 +150,58 @@ def summarize(name, d):
     }
 
 
-report = {"duration_s": DUR, "devices": {}}
-for name, d in DEVICES.items():
-    report["devices"][name] = summarize(name, d)
+def collect(dur, devices):
+    """Сбор: ping каждые 2 с, HTTP и station каждые 10 с."""
+    for d in devices.values():
+        d.update(ping=[], http=[], station=[])
+    t_start = next_ping = next_slow = time.monotonic()
+    while time.monotonic() - t_start < dur:
+        now = time.monotonic()
+        if now >= next_ping:
+            for d in devices.values():
+                d["ping"].append(ping(d["ip"]))
+            next_ping = now + PING_EVERY
+        if now >= next_slow:
+            for d in devices.values():
+                d["http"].append(http(d["ip"]))
+                d["station"].append(station(d["mac"]))
+            next_slow = now + SLOW_EVERY
+        time.sleep(0.2)
+    return devices
 
-# дисконнекты за период
-try:
-    since = f"{int(DUR) + 5} seconds ago"
-    jr = subprocess.run(["journalctl", "-b", "--since", since, "--no-pager"],
-                        capture_output=True, text=True, timeout=20)
-    for name, d in DEVICES.items():
-        mac = d["mac"]
-        report["devices"][name]["ap_disconnects"] = len(re.findall(
-            rf"AP-STA-DISCONNECTED {mac}", jr.stdout))
-        report["devices"][name]["ap_connects"] = len(re.findall(
-            rf"AP-STA-CONNECTED {mac}", jr.stdout))
-except Exception as exc:
-    report["journal_error"] = str(exc)
 
-ts = time.strftime("%Y%m%d-%H%M%S")
-path = f"/tmp/linktest-{ts}.json"
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(report, f, ensure_ascii=False, indent=2)
-print(json.dumps(report, ensure_ascii=False, indent=2))
-print("saved:", path)
+def ap_events(dur, mac):
+    """(connect, disconnect) по MAC из журнала за период."""
+    try:
+        jr = subprocess.run(["journalctl", "-b", "--since", f"{int(dur) + 5} seconds ago",
+                             "--no-pager"], capture_output=True, text=True, timeout=20)
+    except Exception:
+        return None, None
+    return (len(re.findall(rf"AP-STA-CONNECTED {mac}", jr.stdout)),
+            len(re.findall(rf"AP-STA-DISCONNECTED {mac}", jr.stdout)))
+
+
+def main(dur):
+    devices = load_devices()
+    if not devices:
+        print("нет устройств: пустые лизы или devices.json", file=sys.stderr)
+        return 1
+    collect(dur, devices)
+
+    report = {"duration_s": dur, "devices": {}}
+    for name, d in devices.items():
+        report["devices"][name] = summarize(name, d, dur)
+        connects, disconnects = ap_events(dur, d["mac"])
+        report["devices"][name]["ap_connects"] = connects
+        report["devices"][name]["ap_disconnects"] = disconnects
+
+    path = f"/tmp/linktest-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=2)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print("saved:", path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(int(sys.argv[1]) if len(sys.argv) > 1 else 600))
