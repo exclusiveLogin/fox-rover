@@ -52,7 +52,7 @@ git pull --ff-only
 |---|---|
 | только `site/dist` | `git pull` (индекс nginx-кеша обновляется ≤30 с; хочешь сразу — `docker compose exec site nginx -s reload`) |
 | только `firmware/dist` | `git pull` — файлы сразу по `/firmware/...` (nginx читает с диска) |
-| `deploy/nginx.conf` | `docker compose restart site` или `docker compose exec site nginx -s reload` |
+| `deploy/nginx.conf` | `docker compose restart site` или `docker compose exec site nginx -s reload`. Важно: `git pull` переписывает файл (новый inode), а bind-mount файла держит старый — без restart контейнер видит старый конфиг |
 | `deploy/Dockerfile` | `docker compose up -d --build` |
 | `docker-compose.yml` | `docker compose up -d` |
 | нужен свежий образ nginx | `docker compose pull && docker compose up -d` |
