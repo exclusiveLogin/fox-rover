@@ -1,6 +1,6 @@
 /**
  * Точка входа сервиса Raspberry Pi.
- * Слайс 05: микшер, команды хода, keepalive.
+ * Слайс 06: snapshot и WS телеметрии.
  */
 
 import { createApp } from './app/createApp.js';

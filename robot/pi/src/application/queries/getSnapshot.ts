@@ -1,0 +1,84 @@
+/**
+ * Snapshot OSD. Поля, которых ещё нет (CAM, PSRAM, CPU), отдаём null — не выдумываем.
+ */
+
+import type { DriveOut } from '../drive/driveService.js';
+import type { S3LinkState } from '../telemetry/s3Link.js';
+import type { FsmState } from '../../domain/fsm/state.js';
+
+export type SnapshotDto = {
+  ok: true;
+  state: FsmState;
+  s3: {
+    online: boolean;
+    ip: string | null;
+    rssi: number | null;
+    heap_kb: number | null;
+    uptime_s: number | null;
+    fw: string | null;
+  };
+  cam: {
+    online: boolean;
+    ip: string | null;
+    rssi: number | null;
+    psram_mb: number | null;
+    led: boolean | null;
+    stream_clients: number | null;
+  };
+  drive: {
+    left: number;
+    right: number;
+    stop_mode: number;
+    cmd_left: number;
+    cmd_right: number;
+  };
+  link_guard_trip: boolean;
+  estop: boolean;
+  frame_age_ms: number | null;
+  pi_uptime_s: number;
+  pi_heap_kb: number;
+};
+
+export function getSnapshot(opts: {
+  state: FsmState;
+  link: S3LinkState;
+  drive: DriveOut;
+  startedAt: number;
+}): SnapshotDto {
+  const t = opts.link.telem;
+  const hello = opts.link.hello;
+  const age = opts.link.lastTelemAt ? Date.now() - opts.link.lastTelemAt : null;
+  const flags = t?.flags ?? 0;
+  return {
+    ok: true,
+    state: opts.state,
+    s3: {
+      online: Boolean(t && age !== null && age < 1000),
+      ip: opts.link.s3Host,
+      rssi: t ? t.rssi : null,
+      heap_kb: t ? t.heapKb : null,
+      uptime_s: null,
+      fw: hello ? `${hello.fwMajor}.${hello.fwMinor}.${hello.fwPatch}` : null,
+    },
+    cam: {
+      online: false,
+      ip: null,
+      rssi: null,
+      psram_mb: null,
+      led: null,
+      stream_clients: null,
+    },
+    drive: {
+      left: t ? t.leftApplied : 0,
+      right: t ? t.rightApplied : 0,
+      stop_mode: t ? t.stopMode : opts.drive.stop_mode,
+      cmd_left: opts.drive.left,
+      cmd_right: opts.drive.right,
+    },
+    link_guard_trip: Boolean(flags & 0x01),
+    estop: Boolean(flags & 0x02) || opts.state === 'estop',
+    frame_age_ms: age,
+    pi_uptime_s: Math.floor((Date.now() - opts.startedAt) / 1000),
+    pi_heap_kb: Math.round(process.memoryUsage().heapUsed / 1024),
+  };
+}

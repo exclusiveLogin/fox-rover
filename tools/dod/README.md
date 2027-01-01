@@ -35,3 +35,9 @@ node tools/dod/slice-05.mjs
 ```
 
 Слайс 05: `POST /drive {x,y}`, jog, demo рвётся estop.
+
+```
+node tools/dod/slice-06.mjs
+```
+
+Слайс 06: `GET /snapshot` и WS `/ws`, поля OSD.
