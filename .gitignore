@@ -34,3 +34,6 @@ robot/pi/dist/
 .DS_Store
 Thumbs.db
 *.log
+
+# TS incremental
+*.tsbuildinfo
