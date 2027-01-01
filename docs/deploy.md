@@ -8,7 +8,7 @@
 |---|---|---|---|
 | Прошивка | `firmware/esp32s3/` | нижний уровень: моторы, энкодеры, стоп, датчики | `pio run` (ESP-IDF 5.x, PlatformIO) |
 | Сервис Pi | `robot/pi/` | мозг: команды, телеметрия, камера | `npm run build` → `dist`, `npm start` |
-| Сайт | `site/` | лендинг React+Vite, тема light/dark | `npm run build` → `site/dist` (коммитится в git) |
+| Сайт | `site/` | UI React+Vite: login, ABOUT, пульт; тема light/dark | `npm run build` → `site/dist` (коммитится в git) |
 | Раздача | `deploy/Dockerfile`, `deploy/nginx.conf`, `docker-compose.yml` | nginx:1.27-alpine (образ с `/srv/site`, `/srv/firmware`), порт 8080 | `docker compose up -d --build` |
 | Инфраструктура Pi | systemd + NetworkManager | git, docker+compose, tailscale, AP `uap0` | настроено один раз |
 

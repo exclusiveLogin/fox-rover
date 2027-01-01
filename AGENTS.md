@@ -7,10 +7,11 @@
 | Путь | Что это |
 |------|---------|
 | `firmware/esp32s3/` | прошивка ESP32-S3 (ESP-IDF) — приводы/питание/датчики, связь с Pi |
+| `firmware/esp32cam/` | OTA-заготовка CAM 0.1.0; глаза дописывает слайс 11; контракт — `docs/sdd/esp-cam.md` |
 | `robot/` | мозг на Raspberry Pi: Node.js + TypeScript, протокол связи |
-| `site/` | лендинг (React + Vite), `dist/` коммитится и раздаётся nginx |
+| `site/` | UI React + Vite: login, ABOUT, пульт; `dist/` коммитится и раздаётся nginx |
 | `deploy/` + `docker-compose.yml` | nginx-конфиг и контейнер сайта (порт 8080) |
-| `docs/` | архитектура и эксплуатация: `deploy.md`, SDD, RFC, ADR, железо |
+| `docs/` | архитектура и эксплуатация: `deploy.md`, `sdd/hld.md`, протокол, `plan.md`, RFC, ADR, железо |
 | `tools/` | хостовые скрипты (прошивка, выкатка, диагностика) |
 | `.factory/` | брифы и отчёты завода (Hermes/Pi) |
 
