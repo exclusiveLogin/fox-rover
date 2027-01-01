@@ -201,8 +201,13 @@ def poll_once() -> None:
         running = bool(attempt and attempt.get("status") in ("running", "updating"))
     ota = fetch_ota_status(ip) if (ip and running) else None
     with LOCK:
+        was_online = bool(STATE.get("online"))
         attempt = update_attempt(STATE.get("attempt"), bool(data), (data or {}).get("version"), ota)
-        STATE.update(build_state(data, ip, fw, attempt))
+        new_state = build_state(data, ip, fw, attempt)
+        # ESP только что появился в сети — считаем это полной сверкой
+        if data and not was_online:
+            new_state["checked_at"] = now_iso()
+        STATE.update(new_state)
 
 
 def poller() -> None:
@@ -211,7 +216,11 @@ def poller() -> None:
             poll_once()
         except Exception:
             pass
-        time.sleep(8)
+        with LOCK:
+            attempt = STATE.get("attempt")
+            active = bool(attempt and attempt.get("status") in ("running", "updating"))
+        # во время OTA опрашиваем часто, чтобы видеть прогресс
+        time.sleep(0.7 if active else 8)
 
 
 def check_now() -> None:

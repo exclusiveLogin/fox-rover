@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 type Attempt = {
   status: 'running' | 'updating' | 'ok' | 'failed';
@@ -29,6 +29,7 @@ type EspState = {
 };
 
 const POLL_MS = 10_000;
+const POLL_FAST_MS = 1_000;
 
 /** "2027-01-01T18:45:52+0400" → "01.01 18:45" */
 function shortTime(iso: string | null): string {
@@ -54,12 +55,16 @@ export default function EspStatus() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<null | 'update' | 'force' | 'check'>(null);
   const [error, setError] = useState<string | null>(null);
+  const fastRef = useRef(false);
 
   const load = useCallback(async () => {
     try {
       const r = await fetch('/api/esp', { cache: 'no-store' });
       if (!r.ok) throw new Error(String(r.status));
-      setState((await r.json()) as EspState);
+      const data = (await r.json()) as EspState;
+      fastRef.current =
+        data.attempt?.status === 'running' || data.attempt?.status === 'updating';
+      setState(data);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -67,9 +72,17 @@ export default function EspStatus() {
   }, []);
 
   useEffect(() => {
-    load();
-    const id = window.setInterval(load, POLL_MS);
-    return () => window.clearInterval(id);
+    let alive = true;
+    const tick = async () => {
+      await load();
+      if (!alive) return;
+      // во время обновления опрашиваем чаще, чтобы видеть прогресс
+      window.setTimeout(tick, fastRef.current ? POLL_FAST_MS : POLL_MS);
+    };
+    tick();
+    return () => {
+      alive = false;
+    };
   }, [load]);
 
   const act = async (kind: 'update' | 'force' | 'check') => {
@@ -83,6 +96,7 @@ export default function EspStatus() {
       if (!r.ok) {
         setError(data.error ?? `ошибка ${r.status}`);
       } else {
+        if (kind !== 'check') fastRef.current = true;
         setState((prev) => (prev ? { ...prev, ...data } : (data as EspState)));
       }
       await load();
