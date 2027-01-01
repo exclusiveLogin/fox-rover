@@ -16,3 +16,10 @@ node tools/dod/slice-02.mjs
 Слайс 02: codec-тесты, fake S3, лог HELLO+TELEM, hostname `fox-s3` в дереве, версия прошивки `0.2.0`.
 Перед оркестратором собрать dist: `bash tools/build-firmware.sh esp32s3`.
 Порты проверки: HTTP `18102`, telem `18202`.
+
+```
+node tools/dod/slice-03.mjs
+```
+
+Слайс 03: `POST /drive`, fake S3 отражает left/right и ручник. Dist `0.2.1`.
+Порты: HTTP `18103`, telem `18203`, cmd `18303`.

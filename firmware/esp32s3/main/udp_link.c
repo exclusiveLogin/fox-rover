@@ -14,6 +14,7 @@
 #include "lwip/inet.h"
 #include "lwip/sockets.h"
 
+#include "drive.h"
 #include "led.h"
 #include "proto.h"
 
@@ -35,6 +36,11 @@ static void wr_i16(uint8_t *p, int16_t v)
 {
     p[0] = (uint8_t)(v & 0xff);
     p[1] = (uint8_t)((v >> 8) & 0xff);
+}
+
+static int16_t rd_i16(const uint8_t *p)
+{
+    return (int16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
 }
 
 static void wr_u16(uint8_t *p, uint16_t v)
@@ -86,11 +92,10 @@ static void send_hello(void)
 static void send_telem(void)
 {
     uint8_t p[16] = {0};
-    /* слайс 02: applied ещё нули, ход появится в 03 */
-    wr_i16(p + 0, 0);
-    wr_i16(p + 2, 0);
-    p[4] = 0;
-    p[5] = 0;
+    wr_i16(p + 0, drive_left());
+    wr_i16(p + 2, drive_right());
+    p[4] = drive_stop_mode();
+    p[5] = drive_active() ? 0x04 : 0;
     p[6] = (uint8_t)read_rssi();
     uint16_t heap_kb = (uint16_t)(esp_get_free_heap_size() / 1024);
     wr_u16(p + 8, heap_kb);
@@ -140,8 +145,14 @@ static void cmd_task(void *arg)
         }
         led_udp_pulse(600);
         s_last_cmd_ms = now_ms();
-        /* DRIVE/KEEPALIVE/ESTOP разбираются в слайсах 03–04 */
-        if (fr.type != FX_DRIVE && fr.type != FX_KEEPALIVE && fr.type != FX_ESTOP) {
+        if (fr.type == FX_DRIVE && fr.len >= 6) {
+            int16_t left = rd_i16(fr.payload);
+            int16_t right = rd_i16(fr.payload + 2);
+            drive_apply(left, right, fr.payload[4]);
+            if (fr.payload[5] & 0x01) {
+                led_set_client(true);
+            }
+        } else if (fr.type != FX_DRIVE && fr.type != FX_KEEPALIVE && fr.type != FX_ESTOP) {
             s_rx_err++;
         }
     }
