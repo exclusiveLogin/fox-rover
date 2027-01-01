@@ -27,11 +27,15 @@ firmware/**/sdkconfig.*.old
 robot/**/build/
 robot/**/install/
 robot/**/log/
+# исходники логгера Pi — не ROS-логи colcon
+!robot/pi/src/**/log/
+!robot/pi/src/**/log/**
 
 # Node / JS tooling
 node_modules/
 # dist сайта намеренно коммитим: Pi раздаёт его без сборки (см. site/README.md)
 robot/pi/dist/
+robot/pi/dist-test/
 
 # Секреты пульта (образец — robot/pi/.env.example)
 .env
