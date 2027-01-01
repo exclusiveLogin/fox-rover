@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# ESP-IDF / PlatformIO
+firmware/**/build/
+firmware/**/managed_components/
+firmware/**/.pio/
+firmware/**/sdkconfig
+firmware/**/sdkconfig.*
+!firmware/**/sdkconfig.defaults
+firmware/**/sdkconfig.old
+firmware/**/sdkconfig.*.old
+*.bin
+*.elf
+*.map
+
+# ROS 2 / colcon
+robot/**/build/
+robot/**/install/
+robot/**/log/
+
+# Node / JS tooling
+node_modules/
+dist/
+
+# Прочее
+.DS_Store
+Thumbs.db
+*.log
