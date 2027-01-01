@@ -1,0 +1,2 @@
+# platform: ESP32-S3 (esp32s3), 16 МБ flash (уточнить по железу)
+CONFIG_IDF_TARGET="esp32s3"
