@@ -292,6 +292,7 @@ static httpd_handle_t start_http(void)
 
 /* ── индикация и проба Pi ──────────────────────────────────────────── */
 
+/* старый плоский путь: nginx алиасит его на esp32s3/VERSION (совместимость 0.1.x) */
 #define PI_PROBE_URL "http://10.42.0.1:8080/firmware/VERSION"
 #define PI_PROBE_PERIOD_MS 30000
 #define UDP_PORT 5000

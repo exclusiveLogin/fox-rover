@@ -14,7 +14,7 @@
     {
       "id": "cam",
       "name": "ESP32-CAM",
-      "chip": "esp32",
+      "chip": "esp32cam",
       "mac": null,
       "hostname": "fox-cam",
       "dist": "firmware/dist/esp32cam",
