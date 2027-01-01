@@ -6,6 +6,8 @@ services:
     image: fox-rover-site:local
     container_name: fox-rover-site
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8080:80"
     volumes:

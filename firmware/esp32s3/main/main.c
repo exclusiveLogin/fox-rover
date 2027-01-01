@@ -61,7 +61,8 @@ static void wifi_start(void)
         .sta = {
             .ssid = CONFIG_FOX_WIFI_SSID,
             .password = CONFIG_FOX_WIFI_PASSWORD,
-            .threshold.authmode = WIFI_AUTH_WPA2_PSK,
+            // AP на Pi (NetworkManager) рекламирует WPA/WPA2 — принимаем всё, что не открытое
+            .threshold.authmode = WIFI_AUTH_WPA_PSK,
         },
     };
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
@@ -102,9 +103,14 @@ static void ota_task(void *arg)
 
     while (1) {
         err = esp_https_ota_perform(handle);
-        if (err != ESP_ERR_HTTP_EAGAIN) {
+        if (err == ESP_OK) {
             break;
         }
+        /* IDF 5+: IN_PROGRESS = кусок записан, продолжаем; EAGAIN = данных пока нет */
+        if (err == ESP_ERR_HTTPS_OTA_IN_PROGRESS || err == ESP_ERR_HTTP_EAGAIN) {
+            continue;
+        }
+        break;
     }
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ota: perform failed: %s", esp_err_to_name(err));

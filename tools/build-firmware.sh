@@ -26,11 +26,16 @@ fi
 
 "$ESPTOOL" --chip esp32s3 merge_bin \
   -o "$OUT_NATIVE/fox_rover-factory.bin" \
-  --flash_mode dio --flash_size 4MB \
+  --flash_mode dio --flash_size 16MB \
   0x0     "$B/bootloader.bin" \
   0x8000  "$B/partitions.bin" \
   0xf000  "$B/ota_data_initial.bin" \
   0x20000 "$B/firmware.bin"
 
 ls -l "$OUT"
+VER="$(grep -o 'PROJECT_VER "[^"]*"' "$FW/CMakeLists.txt" | head -1 | cut -d'"' -f2)"
+if [ -n "$VER" ]; then
+  echo "$VER" > "$OUT/VERSION"
+  echo "VERSION=$VER"
+fi
 echo "OK: firmware/dist/esp32s3 обновлён"
