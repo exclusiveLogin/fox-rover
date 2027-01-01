@@ -15,7 +15,7 @@
       "id": "cam",
       "name": "ESP32-CAM",
       "chip": "esp32cam",
-      "mac": null,
+      "mac": "e0:8c:fe:30:5b:b4",
       "hostname": "fox-cam",
       "dist": "firmware/dist/esp32cam",
       "ota_bin": "fox_rover_cam-ota.bin"
