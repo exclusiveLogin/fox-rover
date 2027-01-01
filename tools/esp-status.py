@@ -158,9 +158,14 @@ def update_attempt(attempt: dict | None, online: bool, version: str | None,
     if not attempt or attempt.get("status") not in ("running", "updating"):
         return attempt
 
-    # пришёл онлайн с целевой версией — успех
-    if online and version and version == attempt.get("to_version"):
+    # пришёл онлайн с целевой версией — успех (для force-обновления тем же образом
+    # ждём, пока статус станет «обновление», иначе засчитаем успех ещё до скачивания)
+    same_version = version == attempt.get("from_version")
+    if (online and version and version == attempt.get("to_version")
+            and (attempt.get("status") == "updating" or not same_version)):
         attempt = {**attempt, "status": "ok", "finished_at": now_iso()}
+        if attempt.get("progress"):
+            attempt["progress"] = {**attempt["progress"], "percent": 100, "phase": 2}
         save_attempt(attempt)
         return attempt
 
@@ -170,15 +175,17 @@ def update_attempt(attempt: dict | None, online: bool, version: str | None,
         save_attempt(attempt)
         return attempt
 
-    # прогресс от ESP
+    # прогресс от ESP (после ребута счётчик обнуляется — не затираем достигнутый)
     progress = attempt.get("progress")
     if ota:
-        progress = {
+        fresh = {
             "read": ota.get("read"),
             "total": ota.get("total"),
             "percent": ota.get("percent"),
             "phase": ota.get("phase"),
         }
+        if (fresh.get("percent") or -1) > 0 or not progress or (progress.get("percent") or -1) <= 0:
+            progress = fresh
 
     # все байты приняты, либо ESP ушёл на перезагрузку — статус «обновление»
     phase = (ota or {}).get("phase")
@@ -201,8 +208,13 @@ def poll_once() -> None:
         running = bool(attempt and attempt.get("status") in ("running", "updating"))
     ota = fetch_ota_status(ip) if (ip and running) else None
     with LOCK:
+        was_online = bool(STATE.get("online"))
         attempt = update_attempt(STATE.get("attempt"), bool(data), (data or {}).get("version"), ota)
-        STATE.update(build_state(data, ip, fw, attempt))
+        new_state = build_state(data, ip, fw, attempt)
+        # ESP только что появился в сети — считаем это полной сверкой
+        if data and not was_online:
+            new_state["checked_at"] = now_iso()
+        STATE.update(new_state)
 
 
 def poller() -> None:
@@ -211,7 +223,11 @@ def poller() -> None:
             poll_once()
         except Exception:
             pass
-        time.sleep(8)
+        with LOCK:
+            attempt = STATE.get("attempt")
+            active = bool(attempt and attempt.get("status") in ("running", "updating"))
+        # во время OTA опрашиваем часто, чтобы видеть прогресс
+        time.sleep(0.7 if active else 8)
 
 
 def check_now() -> None:
