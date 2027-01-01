@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Kitsune from './Kitsune';
 
 type Theme = 'light' | 'dark';
 
@@ -86,23 +87,27 @@ export default function App() {
 
       <main id="top">
         <section className="hero">
-          <div className="hero__eyebrow">ESP32-S3 · Raspberry Pi 3B+ · монорепа</div>
-          <h1 className="hero__title">
-            Ровер, который<br />
-            знает своё место<span className="hero__dot">.</span>
-          </h1>
-          <p className="hero__lead">
-            Софт собран в одном репозитории: прошивка нижнего уровня, сервис на Pi, пульт и телеметрия.
-            Сайт — заглушка, пока идёт проектирование.
-          </p>
-          <div className="hero__actions">
-            <a className="btn btn--primary" href="https://github.com/exclusiveLogin/fox-rover" target="_blank" rel="noreferrer">
-              Открыть репозиторий
-            </a>
-            <a className="btn" href="#stack">
-              Что внутри
-            </a>
+          <div className="hero__copy">
+            <div className="hero__eyebrow">ESP32-S3 · Raspberry Pi 3B+ · монорепа</div>
+            <h1 className="hero__title">
+              Ровер, который<br />
+              знает своё место<span className="hero__dot">.</span>
+            </h1>
+            <p className="hero__lead">
+              Софт собран в одном репозитории: прошивка нижнего уровня, сервис на Pi, пульт и телеметрия.
+              Сайт — заглушка, пока идёт проектирование.
+            </p>
+            <div className="hero__actions">
+              <a className="btn btn--primary" href="https://github.com/exclusiveLogin/fox-rover" target="_blank" rel="noreferrer">
+                Открыть репозиторий
+              </a>
+              <a className="btn" href="#stack">
+                Что внутри
+              </a>
+            </div>
           </div>
+
+          <Kitsune />
 
           <dl className="stats">
             <div className="stats__item">

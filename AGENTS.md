@@ -10,7 +10,7 @@
 | `robot/` | мозг на Raspberry Pi: Node.js + TypeScript, протокол связи |
 | `site/` | лендинг (React + Vite), `dist/` коммитится и раздаётся nginx |
 | `deploy/` + `docker-compose.yml` | nginx-конфиг и контейнер сайта (порт 8080) |
-| `docs/` | архитектура: SDD, RFC, ADR, железо |
+| `docs/` | архитектура и эксплуатация: `deploy.md`, SDD, RFC, ADR, железо |
 | `tools/` | хостовые скрипты (прошивка, выкатка, диагностика) |
 | `.factory/` | брифы и отчёты завода (Hermes/Pi) |
 
