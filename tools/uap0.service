@@ -1,0 +1,16 @@
+[Unit]
+Description=Create uap0 virtual AP interface
+After=sys-subsystem-net-devices-wlan0.device
+BindsTo=sys-subsystem-net-devices-wlan0.device
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/sbin/iw dev wlan0 interface add uap0 type __ap
+ExecStart=-/usr/sbin/ip link set uap0 up
+ExecStop=-/usr/sbin/ip link set uap0 down
+ExecStop=-/usr/sbin/iw dev uap0 del
+
+[Install]
+WantedBy=multi-user.target
