@@ -33,6 +33,10 @@ node_modules/
 # dist сайта намеренно коммитим: Pi раздаёт его без сборки (см. site/README.md)
 robot/pi/dist/
 
+# Секреты пульта (образец — robot/pi/.env.example)
+.env
+robot/pi/.env
+
 # Прочее
 .DS_Store
 Thumbs.db
