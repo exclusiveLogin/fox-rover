@@ -27,9 +27,13 @@ robot/**/log/
 
 # Node / JS tooling
 node_modules/
-dist/
+# dist сайта намеренно коммитим: Pi раздаёт его без сборки (см. site/README.md)
+robot/pi/dist/
 
 # Прочее
 .DS_Store
 Thumbs.db
 *.log
+
+# TS incremental
+*.tsbuildinfo
