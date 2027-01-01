@@ -102,6 +102,15 @@ def fetch_version(ip: str, timeout: float = 2.0) -> dict | None:
         return None
 
 
+def fetch_ota_status(ip: str, timeout: float = 1.5) -> dict | None:
+    """Прогресс OTA, который отдаёт сам ESP: /api/ota/status."""
+    try:
+        with urllib.request.urlopen(f"http://{ip}/api/ota/status", timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8", "replace"))
+    except Exception:
+        return None
+
+
 def ota_url_default() -> str:
     return "http://10.42.0.1:8080/firmware/fox_rover-ota.bin"
 
@@ -143,16 +152,42 @@ def build_state(data: dict | None, ip: str | None, fw: dict, attempt: dict | Non
     }
 
 
-def update_attempt(attempt: dict | None, online: bool, version: str | None) -> dict | None:
-    """Закрыть попытку по факту: доехала версия или вышел таймаут."""
-    if not attempt or attempt.get("status") != "running":
+def update_attempt(attempt: dict | None, online: bool, version: str | None,
+                   ota: dict | None = None) -> dict | None:
+    """Двигать попытку: скачивание → «обновление» (ребут) → ok/failed."""
+    if not attempt or attempt.get("status") not in ("running", "updating"):
         return attempt
+
+    # пришёл онлайн с целевой версией — успех
     if online and version and version == attempt.get("to_version"):
         attempt = {**attempt, "status": "ok", "finished_at": now_iso()}
         save_attempt(attempt)
-    elif time.time() - attempt.get("started_ts", 0) > ATTEMPT_TIMEOUT:
+        return attempt
+
+    if time.time() - attempt.get("started_ts", 0) > ATTEMPT_TIMEOUT:
         attempt = {**attempt, "status": "failed", "finished_at": now_iso(),
                    "error": "таймаут: версия на ESP не сменилась"}
+        save_attempt(attempt)
+        return attempt
+
+    # прогресс от ESP
+    progress = attempt.get("progress")
+    if ota:
+        progress = {
+            "read": ota.get("read"),
+            "total": ota.get("total"),
+            "percent": ota.get("percent"),
+            "phase": ota.get("phase"),
+        }
+
+    # все байты приняты, либо ESP ушёл на перезагрузку — статус «обновление»
+    phase = (ota or {}).get("phase")
+    percent = (progress or {}).get("percent")
+    done_downloading = phase == 2 or (percent is not None and percent >= 100)
+    status = "updating" if (done_downloading or (not online and progress)) else attempt.get("status")
+
+    if progress is not None or status != attempt.get("status"):
+        attempt = {**attempt, "progress": progress, "status": status}
         save_attempt(attempt)
     return attempt
 
@@ -162,7 +197,11 @@ def poll_once() -> None:
     data = fetch_version(ip) if ip else None
     fw = firmware_info()
     with LOCK:
-        attempt = update_attempt(STATE.get("attempt"), bool(data), (data or {}).get("version"))
+        attempt = STATE.get("attempt")
+        running = bool(attempt and attempt.get("status") in ("running", "updating"))
+    ota = fetch_ota_status(ip) if (ip and running) else None
+    with LOCK:
+        attempt = update_attempt(STATE.get("attempt"), bool(data), (data or {}).get("version"), ota)
         STATE.update(build_state(data, ip, fw, attempt))
 
 
@@ -209,7 +248,7 @@ def start_ota(force: bool) -> tuple[int, dict]:
         return 409, {"error": "ESP не в сети", "code": "esp_offline"}
     if not force and up_to_date:
         return 409, {"error": "уже актуальная версия", "code": "up_to_date"}
-    if attempt and attempt.get("status") == "running":
+    if attempt and attempt.get("status") in ("running", "updating"):
         return 409, {"error": "обновление уже идёт", "code": "in_progress"}
 
     url = ota_url_default()
