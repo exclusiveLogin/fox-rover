@@ -12,7 +12,7 @@ services:
       - "8080:80"
     volumes:
       - ./site/dist:/srv/site:ro
-      - ./firmware/dist/esp32s3:/srv/firmware:ro
+      - ./firmware/dist:/srv/firmware:ro
       - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     logging:
       driver: json-file

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Kitsune from './Kitsune';
-import EspStatus from './EspStatus';
+import Devices from './Devices';
 
 type Theme = 'light' | 'dark';
 
@@ -110,7 +110,7 @@ export default function App() {
 
           <Kitsune />
 
-          <EspStatus />
+          <Devices />
 
           <dl className="stats">
             <div className="stats__item">

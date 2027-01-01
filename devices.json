@@ -1,0 +1,24 @@
+{
+  "_comment": "Реестр железок для Pi: кто есть, чем опознать, какой образ ему раздавать. ota_base — префикс URL, по которому nginx отдаёт firmware/dist.",
+  "ota_base": "http://10.42.0.1:8080/firmware",
+  "devices": [
+    {
+      "id": "rover",
+      "name": "ESP32-S3 · нижний уровень",
+      "chip": "esp32s3",
+      "mac": "1c:db:d4:74:7d:38",
+      "hostname": "espressif",
+      "dist": "firmware/dist/esp32s3",
+      "ota_bin": "fox_rover-ota.bin"
+    },
+    {
+      "id": "cam",
+      "name": "ESP32-CAM",
+      "chip": "esp32",
+      "mac": null,
+      "hostname": "fox-cam",
+      "dist": "firmware/dist/esp32cam",
+      "ota_bin": "fox_rover_cam-ota.bin"
+    }
+  ]
+}
