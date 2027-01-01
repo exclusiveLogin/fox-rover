@@ -158,8 +158,11 @@ def update_attempt(attempt: dict | None, online: bool, version: str | None,
     if not attempt or attempt.get("status") not in ("running", "updating"):
         return attempt
 
-    # пришёл онлайн с целевой версией — успех
-    if online and version and version == attempt.get("to_version"):
+    # пришёл онлайн с целевой версией — успех (для force-обновления тем же образом
+    # ждём, пока статус станет «обновление», иначе засчитаем успех ещё до скачивания)
+    same_version = version == attempt.get("from_version")
+    if (online and version and version == attempt.get("to_version")
+            and (attempt.get("status") == "updating" or not same_version)):
         attempt = {**attempt, "status": "ok", "finished_at": now_iso()}
         save_attempt(attempt)
         return attempt
