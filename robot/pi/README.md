@@ -14,6 +14,6 @@ npm start
 
 `--include=dev` обязателен: на хосте глобально `npm omit=dev`, без него `typescript` не ставится.
 
-Слайс 02–03: UDP, HELLO/TELEM, `POST /drive` сырой left/right.
+Слайс 02–05: UDP, `POST /drive {x,y}` через микшер, jog/demo/estop, keepalive.
 
 Конфиг — `.env` (образец `.env.example`). Архитектура — `docs/sdd/hld.md`, ADR 0006.

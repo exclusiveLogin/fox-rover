@@ -1,9 +1,10 @@
 /**
- * Composition root: конфиг, лог, FSM, HTTP, UDP к S3.
- * Слайс 04: keepalive пока линк оператора up; обрыв → link_lost и стики 0.
+ * Composition root: FSM, HTTP, UDP, Drive.
+ * Слайс 05: XY через микшер, jog/demo/stop; keepalive на время хода.
  */
 
 import type { Server } from 'node:http';
+import { DriveService } from '../application/drive/driveService.js';
 import { RoverFsm } from '../application/fsm/roverFsm.js';
 import { getHealth } from '../application/queries/getHealth.js';
 import { emptyS3Link, type S3LinkState } from '../application/telemetry/s3Link.js';
@@ -36,7 +37,6 @@ export function createApp(config: PiConfig = loadEnv()): App {
     log,
   });
   const cmd: CmdSend = createCmdSend({ port: config.udpCmdPort, log });
-  let stopMode = 0;
   let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
 
   const stopKeepalive = (): void => {
@@ -47,38 +47,39 @@ export function createApp(config: PiConfig = loadEnv()): App {
   };
 
   const startKeepalive = (): void => {
-    stopKeepalive();
+    if (keepaliveTimer) return;
     cmd.sendKeepalive();
     keepaliveTimer = setInterval(() => {
       cmd.sendKeepalive();
     }, KEEPALIVE_MS);
   };
 
+  const drive = new DriveService(fsm, cmd, log, startKeepalive);
+
   const server = createHttpServer({
     getHealth: () => getHealth(fsm),
     getTelem: () => link.telem,
-    applyDrive: (body) => {
-      if (!fsm.driveGateOpen()) {
-        return { ok: false, error: 'drive_gate' };
-      }
-      stopMode = body.stop_mode;
-      const moving = body.left !== 0 || body.right !== 0;
-      if (moving) fsm.enterDrive();
-      else if (fsm.getState() === 'drive') fsm.enterIdle();
-      const ok = cmd.sendDrive(body.left, body.right, body.stop_mode, 1);
-      return ok ? { ok: true } : { ok: false, error: 's3_unresolved' };
+    getDrive: () => drive.getLast(),
+    applyDrive: (body) => drive.driveRaw(body.left, body.right, body.stop_mode),
+    driveXY: (x, y) => drive.driveXY(x, y),
+    stop: () => drive.stop(),
+    setStopMode: (mode) => drive.setStopMode(mode),
+    jog: (side, dir) => drive.jog(side, dir),
+    demoStart: () => drive.startDemo(),
+    demoStop: () => {
+      drive.stopDemo();
+      return drive.stop();
     },
     setLink: (up) => {
       if (up) {
         fsm.clearEstop();
-        if (fsm.getState() === 'link_lost' || fsm.getState() === 'idle' || fsm.getState() === 'drive') {
-          if (fsm.getState() === 'link_lost') fsm.enterIdle();
-        }
+        if (fsm.getState() === 'link_lost') fsm.enterIdle();
         startKeepalive();
         log.info('operator link up');
       } else {
+        drive.stopDemo();
         stopKeepalive();
-        cmd.sendDrive(0, 0, stopMode, 0);
+        cmd.sendDrive(0, 0, drive.getStopMode(), 0);
         fsm.enterLinkLost();
         log.info('operator link down → link_lost');
       }
@@ -86,9 +87,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
     },
     estop: () => {
       stopKeepalive();
-      const ok = cmd.sendEstop();
-      fsm.enterEstop();
-      return ok ? { ok: true } : { ok: false, error: 's3_unresolved' };
+      return drive.estop();
     },
     log,
   });
@@ -121,6 +120,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
       });
     },
     stop: async () => {
+      drive.stopDemo();
       stopKeepalive();
       cmd.close();
       await telem.stop();

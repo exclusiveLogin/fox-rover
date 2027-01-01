@@ -29,3 +29,9 @@ node tools/dod/slice-04.mjs
 ```
 
 Слайс 04: keepalive, обрыв `/link`, нули ≤800 мс, ручник ≤2300 мс при выбеге. Dist `0.2.2`.
+
+```
+node tools/dod/slice-05.mjs
+```
+
+Слайс 05: `POST /drive {x,y}`, jog, demo рвётся estop.

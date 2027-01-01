@@ -1,10 +1,11 @@
 /**
  * HTTP presentation.
- * GET /health; POST /drive; слайс 04: POST /link {up} и POST /estop.
+ * Health, telem, drive XY/raw, stop, jog, demo, link, estop.
  */
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { HealthDto } from '../../application/queries/getHealth.js';
+import type { DriveOut } from '../../application/drive/driveService.js';
 import type { TelemPayload } from '../../domain/protocol/piS3.js';
 import type { Logger } from '../../infrastructure/log/logger.js';
 
@@ -17,7 +18,14 @@ export type DriveRaw = {
 export type HttpDeps = {
   getHealth: () => HealthDto;
   getTelem?: () => TelemPayload | null;
+  getDrive?: () => DriveOut;
   applyDrive?: (cmd: DriveRaw) => { ok: boolean; error?: string };
+  driveXY?: (x: number, y: number) => { ok: boolean; error?: string; out?: DriveOut };
+  stop?: () => { ok: boolean; error?: string };
+  setStopMode?: (mode: number) => { ok: boolean; error?: string };
+  jog?: (side: 'left' | 'right', dir: number) => { ok: boolean; error?: string; out?: DriveOut };
+  demoStart?: () => { ok: boolean; error?: string };
+  demoStop?: () => { ok: boolean; error?: string };
   setLink?: (up: boolean) => { ok: boolean; state: string };
   estop?: () => { ok: boolean; error?: string };
   log: Logger;
@@ -41,6 +49,15 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
+function parseJson(raw: string): Record<string, unknown> | null {
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
 export function createHttpServer(deps: HttpDeps): Server {
   return createServer((req: IncomingMessage, res: ServerResponse) => {
     const url = req.url ?? '/';
@@ -56,14 +73,22 @@ export function createHttpServer(deps: HttpDeps): Server {
       return;
     }
 
-    if (req.method === 'POST' && path === '/drive' && deps.applyDrive) {
+    if (req.method === 'GET' && path === '/drive' && deps.getDrive) {
+      sendJson(res, 200, { ok: true, drive: deps.getDrive() });
+      return;
+    }
+
+    if (req.method === 'POST' && path === '/drive' && (deps.driveXY || deps.applyDrive)) {
       void readBody(req)
         .then((raw) => {
-          let body: Partial<DriveRaw> = {};
-          try {
-            body = raw ? (JSON.parse(raw) as Partial<DriveRaw>) : {};
-          } catch {
+          const body = parseJson(raw);
+          if (!body) {
             sendJson(res, 400, { ok: false, error: 'bad_json' });
+            return;
+          }
+          if (body.x !== undefined || body.y !== undefined) {
+            const result = deps.driveXY!(Number(body.x ?? 0), Number(body.y ?? 0));
+            sendJson(res, result.ok ? 200 : 503, result);
             return;
           }
           const cmd: DriveRaw = {
@@ -82,30 +107,65 @@ export function createHttpServer(deps: HttpDeps): Server {
       return;
     }
 
+    const postEmpty = (
+      route: string,
+      fn: (() => { ok: boolean; error?: string }) | undefined,
+    ): boolean => {
+      if (req.method === 'POST' && path === route && fn) {
+        const result = fn();
+        sendJson(res, result.ok ? 200 : 503, result);
+        return true;
+      }
+      return false;
+    };
+
+    if (postEmpty('/stop', deps.stop)) return;
+    if (postEmpty('/demo/start', deps.demoStart)) return;
+    if (postEmpty('/demo/stop', deps.demoStop)) return;
+    if (postEmpty('/estop', deps.estop)) return;
+
+    if (req.method === 'POST' && path === '/stop-mode' && deps.setStopMode) {
+      void readBody(req).then((raw) => {
+        const body = parseJson(raw);
+        if (!body) {
+          sendJson(res, 400, { ok: false, error: 'bad_json' });
+          return;
+        }
+        const result = deps.setStopMode!(Number(body.stop_mode ?? 0));
+        sendJson(res, result.ok ? 200 : 503, result);
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && path === '/jog' && deps.jog) {
+      void readBody(req).then((raw) => {
+        const body = parseJson(raw);
+        if (!body) {
+          sendJson(res, 400, { ok: false, error: 'bad_json' });
+          return;
+        }
+        const side = body.side === 'right' ? 'right' : 'left';
+        const result = deps.jog!(side, Number(body.dir ?? 1));
+        sendJson(res, result.ok ? 200 : 503, result);
+      });
+      return;
+    }
+
     if (req.method === 'POST' && path === '/link' && deps.setLink) {
       void readBody(req)
         .then((raw) => {
-          let up = false;
-          try {
-            const body = raw ? (JSON.parse(raw) as { up?: boolean }) : {};
-            up = Boolean(body.up);
-          } catch {
+          const body = parseJson(raw);
+          if (!body) {
             sendJson(res, 400, { ok: false, error: 'bad_json' });
             return;
           }
-          sendJson(res, 200, deps.setLink!(up));
+          sendJson(res, 200, deps.setLink!(Boolean(body.up)));
         })
         .catch((err: unknown) => {
           const msg = err instanceof Error ? err.message : String(err);
           deps.log.error(`POST /link: ${msg}`);
           sendJson(res, 500, { ok: false, error: 'link_failed' });
         });
-      return;
-    }
-
-    if (req.method === 'POST' && path === '/estop' && deps.estop) {
-      const result = deps.estop();
-      sendJson(res, result.ok ? 200 : 503, result);
       return;
     }
 
