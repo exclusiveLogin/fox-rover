@@ -50,7 +50,8 @@ function kb(bytes: number | null | undefined): string {
   return `${Math.round(bytes / 1024)} КБ`;
 }
 
-export default function EspStatus() {
+export default function EspStatus({ id, name, chip }: { id: string; name: string; chip?: string | null }) {
+  const api = `/api/device/${id}`;
   const [state, setState] = useState<EspState | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<null | 'update' | 'force' | 'check'>(null);
@@ -60,7 +61,7 @@ export default function EspStatus() {
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch('/api/esp', { cache: 'no-store' });
+      const r = await fetch(api, { cache: 'no-store' });
       if (!r.ok) throw new Error(String(r.status));
       const data = (await r.json()) as EspState;
       fastRef.current =
@@ -70,7 +71,7 @@ export default function EspStatus() {
     } catch {
       setFailed(true);
     }
-  }, []);
+  }, [api]);
 
   useEffect(() => {
     let alive = true;
@@ -92,7 +93,7 @@ export default function EspStatus() {
     setError(null);
     try {
       const url =
-        kind === 'check' ? '/api/esp/check' : kind === 'force' ? '/api/esp/update?force=1' : '/api/esp/update';
+        kind === 'check' ? `${api}/check` : kind === 'force' ? `${api}/update?force=1` : `${api}/update`;
       const r = await fetch(url, { method: 'POST' });
       const data = (await r.json()) as Partial<EspState> & { error?: string };
       if (!r.ok) {
@@ -131,11 +132,11 @@ export default function EspStatus() {
   }
 
   return (
-    <section className="esp" aria-label="Статус ESP32-S3">
+    <section className="esp" aria-label={`Статус ${name}`}>
       <div className="esp__row">
         <div className="esp__main">
           <span className={`esp__dot${online ? ' esp__dot--on' : ''}`} aria-hidden="true" />
-          <span className="esp__name">ESP32-S3</span>
+          <span className="esp__name">{name}</span>
           <span className="esp__state">{state ? (online ? 'онлайн' : 'офлайн') : 'опрос…'}</span>
         </div>
 
@@ -165,7 +166,7 @@ export default function EspStatus() {
                 !firmwareOk
                   ? 'нет образа прошивки в firmware/dist'
                   : !online
-                    ? 'ESP не в сети'
+                    ? 'устройство не в сети'
                     : 'запустить OTA'
               }
             >
@@ -192,7 +193,9 @@ export default function EspStatus() {
               >
                 {busy === 'force' ? 'запускаю…' : 'Обновить принудительно'}
               </button>
-              {!firmwareOk && <p className="esp__hint">нет образа в firmware/dist/esp32s3</p>}
+              {!firmwareOk && (
+                <p className="esp__hint">нет образа в firmware/dist/{chip ?? id}</p>
+              )}
             </div>
           </details>
         </div>
