@@ -1,6 +1,6 @@
 /**
  * Composition root: конфиг, лог, FSM, HTTP, UDP к S3.
- * Слайс 03: сырой POST /drive → DRIVE left/right.
+ * Слайс 04: keepalive пока линк оператора up; обрыв → link_lost и стики 0.
  */
 
 import type { Server } from 'node:http';
@@ -13,6 +13,8 @@ import { createLogger, type Logger } from '../infrastructure/log/logger.js';
 import { createCmdSend, type CmdSend } from '../infrastructure/udp/cmdSend.js';
 import { createTelemListen, type TelemListen } from '../infrastructure/udp/telemListen.js';
 import { createHttpServer } from '../presentation/http/createHttpServer.js';
+
+const KEEPALIVE_MS = 250;
 
 export type App = {
   config: PiConfig;
@@ -34,11 +36,58 @@ export function createApp(config: PiConfig = loadEnv()): App {
     log,
   });
   const cmd: CmdSend = createCmdSend({ port: config.udpCmdPort, log });
+  let stopMode = 0;
+  let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+
+  const stopKeepalive = (): void => {
+    if (keepaliveTimer) {
+      clearInterval(keepaliveTimer);
+      keepaliveTimer = null;
+    }
+  };
+
+  const startKeepalive = (): void => {
+    stopKeepalive();
+    cmd.sendKeepalive();
+    keepaliveTimer = setInterval(() => {
+      cmd.sendKeepalive();
+    }, KEEPALIVE_MS);
+  };
+
   const server = createHttpServer({
     getHealth: () => getHealth(fsm),
     getTelem: () => link.telem,
     applyDrive: (body) => {
+      if (!fsm.driveGateOpen()) {
+        return { ok: false, error: 'drive_gate' };
+      }
+      stopMode = body.stop_mode;
+      const moving = body.left !== 0 || body.right !== 0;
+      if (moving) fsm.enterDrive();
+      else if (fsm.getState() === 'drive') fsm.enterIdle();
       const ok = cmd.sendDrive(body.left, body.right, body.stop_mode, 1);
+      return ok ? { ok: true } : { ok: false, error: 's3_unresolved' };
+    },
+    setLink: (up) => {
+      if (up) {
+        fsm.clearEstop();
+        if (fsm.getState() === 'link_lost' || fsm.getState() === 'idle' || fsm.getState() === 'drive') {
+          if (fsm.getState() === 'link_lost') fsm.enterIdle();
+        }
+        startKeepalive();
+        log.info('operator link up');
+      } else {
+        stopKeepalive();
+        cmd.sendDrive(0, 0, stopMode, 0);
+        fsm.enterLinkLost();
+        log.info('operator link down → link_lost');
+      }
+      return { ok: true, state: fsm.getState() };
+    },
+    estop: () => {
+      stopKeepalive();
+      const ok = cmd.sendEstop();
+      fsm.enterEstop();
       return ok ? { ok: true } : { ok: false, error: 's3_unresolved' };
     },
     log,
@@ -72,6 +121,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
       });
     },
     stop: async () => {
+      stopKeepalive();
       cmd.close();
       await telem.stop();
       await new Promise<void>((resolve, reject) => {

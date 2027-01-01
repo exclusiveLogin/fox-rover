@@ -39,14 +39,15 @@ function hello(seq) {
   return encode(0x82, seq, p);
 }
 
-const state = { left: 0, right: 0, stop: 0 };
+const guardOn = process.env.FOX_FAKE_GUARD === '1';
+const state = { left: 0, right: 0, stop: 0, last: Date.now(), trip: false, estop: false, silence: false };
 
 function telem(seq) {
   const p = Buffer.alloc(16);
   p.writeInt16LE(state.left, 0);
   p.writeInt16LE(state.right, 2);
   p[4] = state.stop;
-  p[5] = state.left || state.right ? 0x04 : 0;
+  p[5] = (state.trip ? 0x01 : 0) | (state.estop ? 0x02 : 0) | (state.left || state.right ? 0x04 : 0);
   p[6] = (-55) & 0xff;
   p.writeUInt16LE(200, 8);
   return encode(0x81, seq, p);
@@ -63,15 +64,62 @@ function send(buf) {
   tx.send(buf, telemPort, host);
 }
 
+function feed() {
+  state.last = Date.now();
+  state.trip = false;
+  state.silence = false;
+}
+
 rx.on('message', (msg) => {
   const fr = decode(msg);
-  if (!fr || fr.type !== 0x01 || fr.payload.length < 6) return;
-  state.left = fr.payload.readInt16LE(0);
-  state.right = fr.payload.readInt16LE(2);
-  state.stop = fr.payload[4] ? 1 : 0;
+  if (!fr) return;
+  if (fr.type === 0x01 && fr.payload.length >= 6) {
+    const left = fr.payload.readInt16LE(0);
+    const right = fr.payload.readInt16LE(2);
+    feed();
+    if (state.estop && (left !== 0 || right !== 0)) state.estop = false;
+    if (state.estop) {
+      state.left = 0;
+      state.right = 0;
+      state.stop = 1;
+      return;
+    }
+    state.left = left;
+    state.right = right;
+    state.stop = fr.payload[4] ? 1 : 0;
+    return;
+  }
+  if (fr.type === 0x02) {
+    feed();
+    return;
+  }
+  if (fr.type === 0x03) {
+    feed();
+    state.estop = true;
+    state.left = 0;
+    state.right = 0;
+    state.stop = 1;
+  }
 });
 
-rx.bind(cmdPort, host);
+setInterval(() => {
+  if (!guardOn) return;
+  const age = Date.now() - state.last;
+  if (age >= 500 && !state.silence) {
+    state.trip = true;
+    state.silence = true;
+    state.left = 0;
+    state.right = 0;
+  }
+  if (age >= 2000 && state.stop === 0) {
+    state.stop = 1;
+  }
+}, 20);
+
+await new Promise((resolve, reject) => {
+  rx.once('error', reject);
+  rx.bind(cmdPort, host, resolve);
+});
 
 send(hello(seq++));
 const iv = setInterval(() => {

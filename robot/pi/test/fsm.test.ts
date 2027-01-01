@@ -19,7 +19,7 @@ function silentLog(): { log: Logger; lines: string[] } {
   };
 }
 
-test('FSM stub: boot → idle и health читает idle', () => {
+test('FSM: boot → idle и health читает idle', () => {
   const { log, lines } = silentLog();
   const fsm = new RoverFsm(log);
   assert.equal(fsm.getState(), 'boot');
@@ -27,4 +27,16 @@ test('FSM stub: boot → idle и health читает idle', () => {
   assert.equal(fsm.getState(), 'idle');
   assert.deepEqual(lines, ['boot→idle']);
   assert.equal(getHealth(fsm).state, 'idle');
+});
+
+test('FSM: link_lost закрывает drive gate, возврат в idle', () => {
+  const { log } = silentLog();
+  const fsm = new RoverFsm(log);
+  fsm.enterIdle();
+  fsm.enterDrive();
+  fsm.enterLinkLost();
+  assert.equal(fsm.getState(), 'link_lost');
+  assert.equal(fsm.driveGateOpen(), false);
+  fsm.enterIdle();
+  assert.equal(fsm.driveGateOpen(), true);
 });
