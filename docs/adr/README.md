@@ -16,3 +16,4 @@
 |---|---------|--------|
 | 0001 | Стек уровней: TS на Pi, ESP-IDF на S3, ROS 2 отложена | accepted |
 | 0002 | Собранный `site/dist` коммитится в git | accepted |
+| 0003 | Образы прошивки в git, OTA раздаёт nginx на Pi | accepted |

@@ -1,12 +1,271 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
 #include "freertos/task.h"
-#include "esp_log.h"
 
-static const char *TAG = "fox_rover";
+#include "esp_app_desc.h"
+#include "esp_event.h"
+#include "esp_http_server.h"
+#include "esp_https_ota.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_ota_ops.h"
+#include "esp_system.h"
+#include "esp_wifi.h"
+#include "nvs_flash.h"
+#include "sdkconfig.h"
+
+#define TAG "fox_rover"
+
+static EventGroupHandle_t s_wifi_events;
+#define WIFI_CONNECTED_BIT BIT0
+
+/* ── Wi-Fi ─────────────────────────────────────────────────────────── */
+
+static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    (void)arg;
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
+        esp_wifi_connect();
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        ESP_LOGW(TAG, "wifi: disconnected, reconnecting");
+        xEventGroupClearBits(s_wifi_events, WIFI_CONNECTED_BIT);
+        esp_wifi_connect();
+    } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        ip_event_got_ip_t *e = (ip_event_got_ip_t *)data;
+        ESP_LOGI(TAG, "wifi: got ip " IPSTR, IP2STR(&e->ip_info.ip));
+        xEventGroupSetBits(s_wifi_events, WIFI_CONNECTED_BIT);
+    }
+}
+
+static void wifi_start(void)
+{
+    s_wifi_events = xEventGroupCreate();
+
+    ESP_ERROR_CHECK(esp_netif_init());
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    esp_netif_create_default_wifi_sta();
+
+    wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_wifi_init(&init));
+
+    ESP_ERROR_CHECK(esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
+                                                        wifi_event_handler, NULL, NULL));
+    ESP_ERROR_CHECK(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
+                                                        wifi_event_handler, NULL, NULL));
+
+    wifi_config_t cfg = {
+        .sta = {
+            .ssid = CONFIG_FOX_WIFI_SSID,
+            .password = CONFIG_FOX_WIFI_PASSWORD,
+            .threshold.authmode = WIFI_AUTH_WPA2_PSK,
+        },
+    };
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &cfg));
+    ESP_ERROR_CHECK(esp_wifi_start());
+
+    ESP_LOGI(TAG, "wifi: connecting to %s", CONFIG_FOX_WIFI_SSID);
+}
+
+/* ── OTA ───────────────────────────────────────────────────────────── */
+
+typedef struct {
+    char url[256];
+} ota_arg_t;
+
+static void ota_task(void *arg)
+{
+    ota_arg_t *a = (ota_arg_t *)arg;
+    ESP_LOGI(TAG, "ota: start %s", a->url);
+
+    esp_http_client_config_t http = {
+        .url = a->url,
+        .timeout_ms = 15000,
+        .keep_alive_enable = true,
+    };
+    esp_https_ota_config_t cfg = {
+        .http_config = &http,
+    };
+
+    esp_https_ota_handle_t handle = NULL;
+    esp_err_t err = esp_https_ota_begin(&cfg, &handle);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "ota: begin failed: %s", esp_err_to_name(err));
+        free(a);
+        vTaskDelete(NULL);
+        return;
+    }
+
+    while (1) {
+        err = esp_https_ota_perform(handle);
+        if (err != ESP_ERR_HTTP_EAGAIN) {
+            break;
+        }
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "ota: perform failed: %s", esp_err_to_name(err));
+        esp_https_ota_abort(handle);
+        free(a);
+        vTaskDelete(NULL);
+        return;
+    }
+    if (!esp_https_ota_is_complete_data_received(handle)) {
+        ESP_LOGE(TAG, "ota: incomplete image");
+        esp_https_ota_abort(handle);
+        free(a);
+        vTaskDelete(NULL);
+        return;
+    }
+
+    err = esp_https_ota_finish(handle);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "ota: finish failed: %s", esp_err_to_name(err));
+        free(a);
+        vTaskDelete(NULL);
+        return;
+    }
+
+    ESP_LOGI(TAG, "ota: ok, rebooting into new image");
+    free(a);
+    vTaskDelay(pdMS_TO_TICKS(500));
+    esp_restart();
+}
+
+/* ── HTTP ──────────────────────────────────────────────────────────── */
+
+static esp_err_t version_handler(httpd_req_t *req)
+{
+    const esp_app_desc_t *app = esp_app_get_description();
+    const esp_partition_t *running = esp_ota_get_running_partition();
+
+    char buf[320];
+    snprintf(buf, sizeof(buf),
+             "{\"name\":\"%s\",\"version\":\"%s\",\"idf\":\"%s\","
+             "\"partition\":\"%s\",\"ota_url\":\"%s\"}\n",
+             app->project_name, app->version, app->idf_ver,
+             running ? running->label : "?", CONFIG_FOX_OTA_URL);
+
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, buf);
+}
+
+static esp_err_t ota_handler(httpd_req_t *req)
+{
+    char body[256] = {0};
+    int received = 0;
+    if (req->content_len > 0) {
+        int want = req->content_len < (int)sizeof(body) - 1 ? req->content_len : (int)sizeof(body) - 1;
+        while (received < want) {
+            int r = httpd_req_recv(req, body + received, want - received);
+            if (r <= 0) {
+                if (r == HTTPD_SOCK_ERR_TIMEOUT) {
+                    continue;
+                }
+                return ESP_FAIL;
+            }
+            received += r;
+        }
+    }
+    /* обрезаем переводы строк */
+    while (received > 0 && (body[received - 1] == '\n' || body[received - 1] == '\r' ||
+                            body[received - 1] == ' ')) {
+        body[--received] = '\0';
+    }
+
+    const char *url = received > 0 ? body : CONFIG_FOX_OTA_URL;
+
+    ota_arg_t *a = calloc(1, sizeof(*a));
+    if (!a) {
+        return httpd_resp_send_500(req);
+    }
+    snprintf(a->url, sizeof(a->url), "%s", url);
+
+    if (xTaskCreate(ota_task, "ota", 8192, a, 5, NULL) != pdPASS) {
+        free(a);
+        return httpd_resp_send_500(req);
+    }
+
+    char resp[320];
+    snprintf(resp, sizeof(resp), "{\"status\":\"started\",\"url\":\"%s\"}\n", a->url);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_status(req, "202 Accepted");
+    return httpd_resp_sendstr(req, resp);
+}
+
+static httpd_handle_t start_http(void)
+{
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.lru_purge_enable = true;
+
+    httpd_handle_t srv = NULL;
+    ESP_ERROR_CHECK(httpd_start(&srv, &cfg));
+
+    httpd_uri_t version = {
+        .uri = "/api/version",
+        .method = HTTP_GET,
+        .handler = version_handler,
+    };
+    httpd_uri_t ota = {
+        .uri = "/api/ota",
+        .method = HTTP_POST,
+        .handler = ota_handler,
+    };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &version));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &ota));
+
+    ESP_LOGI(TAG, "http: :80  GET /api/version  POST /api/ota");
+    return srv;
+}
+
+/* ── main ──────────────────────────────────────────────────────────── */
+
+static void confirm_boot(void)
+{
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    esp_ota_img_states_t state;
+    if (running && esp_ota_get_state_partition(running, &state) == ESP_OK &&
+        state == ESP_OTA_IMG_PENDING_VERIFY) {
+        /* этот образ только что пришёл по OTA: подтверждаем, иначе откатимся */
+        ESP_LOGI(TAG, "ota: confirming image on %s", running->label);
+        esp_ota_mark_app_valid_cancel_rollback();
+    }
+}
 
 void app_main(void)
 {
-    ESP_LOGI(TAG, "fox-rover esp32s3 boot");
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        err = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(err);
+
+    const esp_app_desc_t *app = esp_app_get_description();
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    ESP_LOGI(TAG, "fox-rover %s on %s (idf %s)", app->version,
+             running ? running->label : "?", app->idf_ver);
+
+    wifi_start();
+    start_http();
+
+    /* Подтверждаем образ сразу после того, как поднялись; при падении до этой точки
+       загрузчик откатит предыдущий слот. */
+    confirm_boot();
+
+    EventGroupHandle_t ev = s_wifi_events;
+    EventBits_t bits = xEventGroupWaitBits(ev, WIFI_CONNECTED_BIT, pdFALSE, pdTRUE,
+                                           pdMS_TO_TICKS(30000));
+    if (bits & WIFI_CONNECTED_BIT) {
+        ESP_LOGI(TAG, "ready: %s", CONFIG_FOX_OTA_URL);
+    } else {
+        ESP_LOGW(TAG, "wifi: no ip in 30s, http still up on last address");
+    }
+
+    while (1) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
 }

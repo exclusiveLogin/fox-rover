@@ -17,6 +17,9 @@ firmware/**/sdkconfig.*
 firmware/**/sdkconfig.old
 firmware/**/sdkconfig.*.old
 *.bin
+# готовые прошивки для OTA/первичной прошивки коммитим (как site/dist)
+!firmware/dist/**
+!firmware/dist/**/*.bin
 *.elf
 *.map
 

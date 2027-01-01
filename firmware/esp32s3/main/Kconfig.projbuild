@@ -1,0 +1,15 @@
+menu "fox-rover"
+
+    config FOX_WIFI_SSID
+        string "Wi-Fi SSID (точка доступа Pi)"
+        default "fox-rover"
+
+    config FOX_WIFI_PASSWORD
+        string "Wi-Fi password"
+        default "foxonline"
+
+    config FOX_OTA_URL
+        string "URL образа для OTA по умолчанию"
+        default "http://10.42.0.1:8080/firmware/fox_rover-ota.bin"
+
+endmenu

@@ -59,13 +59,35 @@ git pull --ff-only
 
 ## Обновление прошивки
 
-С хоста, по USB:
+С хоста, по USB: `tools/build-firmware.sh` (сборка + упаковка в `firmware/dist/esp32s3/`),
+затем прошивка и OTA — см. `docs/ota.md`:
+
+- с Pi по serial: `tools/flash-from-pi.sh /dev/serial0` (первичная)
+- с Pi по Wi-Fi: `tools/ota-push.sh <ip-esp>` (ESP тянет образ с `http://10.42.0.1:8080/firmware/`)
+
+## Wi-Fi: 2.4 ГГц обязательно
+
+ESP32-S3 умеет только 2.4 ГГц, а Pi сидит на одном радио с AP, поэтому клиент и AP живут
+на одном канале. Настройки (NetworkManager):
 
 ```bash
-cd firmware/esp32s3 && pio run -t upload
+nmcli con mod FoxNet  802-11-wireless.band bg 802-11-wireless.channel 6 \
+                      802-11-wireless.bssid 5C:02:14:B6:F3:B0   # pin на 2.4-й BSSID роутера
+nmcli con mod rover-ap 802-11-wireless.band bg 802-11-wireless.channel 6
 ```
 
-OTA появится позже (в прошивке пока нет).
+Проверка: `/usr/sbin/iw dev wlan0 link` → `freq: 2437.0`, `/usr/sbin/iw dev uap0 info` → `channel 6 (2437 MHz)`.
+Без pin по BSSID драйвер brcmfmac уходил на 5 ГГц (channel 48) несмотря на `band bg`.
+
+## VNC (уже был в системе)
+
+Работает **wayvnc** (Wayland, сервис `wayvnc`, порт 5900) с PAM-аутентификацией:
+логин/пароль — системные (`fox` / 8+ символов), то есть «те же, что по ssh».
+
+- адрес: `100.96.82.65:5900` (tailscale) или `192.168.31.148:5900` (LAN)
+- конфиг: `/etc/wayvnc/config` (`enable_auth=true`, `enable_pam=true`, TLS-сертификаты в `/etc/wayvnc/`)
+- клиент: любой VNC-viewer с VeNCrypt/RSA-AES (RealVNC Viewer, TigerVNC)
+- RealVNC-сервер тоже установлен, но выключен (`vncserver-x11-serviced` disabled) — не нужен
 
 ## Сервис на Pi
 
