@@ -63,7 +63,7 @@ git pull --ff-only
 
 `tools/esp-status.py` (systemd-юнит `tools/esp-status.service`) опрашивает ESP раз в 8 с
 и отдаёт `http://0.0.0.0:8090/api/esp`; nginx (`location = /api/esp`) проксирует это в сайт.
-IP ESP берётся из DHCP-лизов Pi (`/var/lib/NetworkManager/dnsmasq-uap0.leases`, хостнейм `espressif`).
+IP ESP берётся из DHCP-лизов Pi (`/var/lib/NetworkManager/dnsmasq-uap0.leases`): S3 — hostname `fox-s3` (или MAC), CAM — `fox-cam`.
 
 Установка на Pi (один раз):
 

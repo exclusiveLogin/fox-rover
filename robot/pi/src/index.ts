@@ -1,6 +1,6 @@
 /**
  * Точка входа сервиса Raspberry Pi.
- * Слайс 01: каркас CA, health, boot→idle.
+ * Слайс 02: каркас + приём HELLO/TELEM.
  */
 
 import { createApp } from './app/createApp.js';

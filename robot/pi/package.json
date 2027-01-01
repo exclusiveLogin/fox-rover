@@ -10,7 +10,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "dev": "tsc -p tsconfig.json --watch",
-    "test": "tsc -p tsconfig.test.json && node --test dist-test/test/fsm.test.js dist-test/test/loadEnv.test.js"
+    "test": "tsc -p tsconfig.test.json && node run-tests.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -16,12 +16,11 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "esp_wifi.h"
-#include "lwip/inet.h"
-#include "lwip/sockets.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 
 #include "led.h"
+#include "udp_link.h"
 
 #define TAG "fox_rover"
 
@@ -54,7 +53,8 @@ static void wifi_start(void)
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
-    esp_netif_create_default_wifi_sta();
+    esp_netif_t *netif = esp_netif_create_default_wifi_sta();
+    ESP_ERROR_CHECK(esp_netif_set_hostname(netif, CONFIG_FOX_HOSTNAME));
 
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&init));
@@ -295,9 +295,8 @@ static httpd_handle_t start_http(void)
 /* старый плоский путь: nginx алиасит его на esp32s3/VERSION (совместимость 0.1.x) */
 #define PI_PROBE_URL "http://10.42.0.1:8080/firmware/VERSION"
 #define PI_PROBE_PERIOD_MS 30000
-#define UDP_PORT 5000
 
-/* Раз в 30 с дёргаем бек Pi (nginx): успех = зелёный, сам запрос = синяя вспышка. */
+/* Раз в 30 с дёргаем nginx Pi: успех = линк есть, сам запрос = синяя вспышка. */
 static void pi_probe_task(void *arg)
 {
     (void)arg;
@@ -325,44 +324,6 @@ static void pi_probe_task(void *arg)
         }
 
         vTaskDelay(pdMS_TO_TICKS(PI_PROBE_PERIOD_MS));
-    }
-}
-
-/* Заглушка UDP-обмена: любой датаграмм на :5000 → жёлтое мерцание + ответ "pong". */
-static void udp_task(void *arg)
-{
-    (void)arg;
-    int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    if (sock < 0) {
-        ESP_LOGE(TAG, "udp: socket failed");
-        vTaskDelete(NULL);
-        return;
-    }
-
-    struct sockaddr_in addr = {
-        .sin_family = AF_INET,
-        .sin_port = htons(UDP_PORT),
-        .sin_addr.s_addr = htonl(INADDR_ANY),
-    };
-    if (bind(sock, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-        ESP_LOGE(TAG, "udp: bind failed");
-        close(sock);
-        vTaskDelete(NULL);
-        return;
-    }
-    ESP_LOGI(TAG, "udp: listening on :%d", UDP_PORT);
-
-    char buf[128];
-    while (1) {
-        struct sockaddr_in from;
-        socklen_t flen = sizeof(from);
-        int n = recvfrom(sock, buf, sizeof(buf) - 1, 0, (struct sockaddr *)&from, &flen);
-        if (n > 0) {
-            buf[n] = '\0';
-            led_udp_pulse(600);
-            ESP_LOGI(TAG, "udp: got %d bytes from %s", n, inet_ntoa(from.sin_addr));
-            sendto(sock, "pong", 4, 0, (struct sockaddr *)&from, flen);
-        }
     }
 }
 
@@ -399,7 +360,7 @@ void app_main(void)
     wifi_start();
     start_http();
     xTaskCreate(pi_probe_task, "pi_probe", 4096, NULL, 4, NULL);
-    xTaskCreate(udp_task, "udp", 4096, NULL, 4, NULL);
+    udp_link_start();
 
     /* Подтверждаем образ сразу после того, как поднялись; при падении до этой точки
        загрузчик откатит предыдущий слот. */
