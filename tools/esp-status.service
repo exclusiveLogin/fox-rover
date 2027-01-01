@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=fox
+# без User=: нужен доступ к /var/lib/NetworkManager/dnsmasq-uap0.leases (root-only)
 WorkingDirectory=/home/fox/fox-rover
 ExecStart=/usr/bin/python3 /home/fox/fox-rover/tools/esp-status.py
 Restart=always
