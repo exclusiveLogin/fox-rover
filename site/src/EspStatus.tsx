@@ -1,4 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+type Attempt = {
+  status: 'running' | 'ok' | 'failed';
+  from_version: string | null;
+  to_version: string | null;
+  from_partition: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  force?: boolean;
+  error?: string | null;
+};
 
 type EspState = {
   online: boolean;
@@ -6,88 +17,178 @@ type EspState = {
   version: string | null;
   latest_version: string | null;
   up_to_date: boolean | null;
+  must_upd: boolean;
   partition: string | null;
   idf: string | null;
   ota_url: string | null;
   last_seen: string | null;
+  checked_at: string | null;
+  firmware: { available: boolean; version: string | null; size: number | null };
+  attempt: Attempt | null;
 };
 
 const POLL_MS = 10_000;
 
+/** "2027-01-01T18:45:52+0400" → "01.01 18:45" */
+function shortTime(iso: string | null): string {
+  if (!iso) return '—';
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  return m ? `${m[3]}.${m[2]} ${m[4]}:${m[5]}` : iso;
+}
+
+const ATTEMPT_LABEL: Record<Attempt['status'], { text: string; cls: string }> = {
+  running: { text: 'идёт…', cls: 'esp__attempt--run' },
+  ok: { text: 'успешно', cls: 'esp__attempt--ok' },
+  failed: { text: 'ошибка', cls: 'esp__attempt--fail' },
+};
+
 export default function EspStatus() {
   const [state, setState] = useState<EspState | null>(null);
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<null | 'update' | 'force' | 'check'>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      try {
-        const r = await fetch('/api/esp', { cache: 'no-store' });
-        if (!r.ok) throw new Error(String(r.status));
-        const data = (await r.json()) as EspState;
-        if (alive) {
-          setState(data);
-          setFailed(false);
-        }
-      } catch {
-        if (alive) setFailed(true);
-      }
-    };
-    load();
-    const id = window.setInterval(load, POLL_MS);
-    return () => {
-      alive = false;
-      window.clearInterval(id);
-    };
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch('/api/esp', { cache: 'no-store' });
+      if (!r.ok) throw new Error(String(r.status));
+      setState((await r.json()) as EspState);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
   }, []);
 
-  const online = state?.online ?? false;
-  const version = state?.version ?? null;
-  const latest = state?.latest_version ?? null;
-  const upToDate = state?.up_to_date ?? null;
+  useEffect(() => {
+    load();
+    const id = window.setInterval(load, POLL_MS);
+    return () => window.clearInterval(id);
+  }, [load]);
 
-  let badge = 'нет данных';
-  let badgeClass = 'esp__badge';
-  if (failed) {
-    badge = 'статус недоступен';
-  } else if (state) {
-    if (!online) {
-      badge = 'не в сети';
-    } else if (upToDate === true) {
-      badge = 'актуальная';
-      badgeClass += ' esp__badge--ok';
-    } else if (upToDate === false) {
-      badge = `есть обновление → ${latest ?? '?'}`;
-      badgeClass += ' esp__badge--warn';
-    } else {
-      badge = latest ? `сверяем с ${latest}` : 'версия неизвестна';
+  const act = async (kind: 'update' | 'force' | 'check') => {
+    setBusy(kind);
+    setError(null);
+    try {
+      const url =
+        kind === 'check' ? '/api/esp/check' : kind === 'force' ? '/api/esp/update?force=1' : '/api/esp/update';
+      const r = await fetch(url, { method: 'POST' });
+      const data = (await r.json()) as Partial<EspState> & { error?: string };
+      if (!r.ok) {
+        setError(data.error ?? `ошибка ${r.status}`);
+      } else {
+        setState((prev) => (prev ? { ...prev, ...data } : (data as EspState)));
+      }
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'сеть недоступна');
+    } finally {
+      setBusy(null);
     }
+  };
+
+  const online = state?.online ?? false;
+  const firmwareOk = state?.firmware?.available ?? false;
+  const mustUpd = state?.must_upd ?? false;
+  const attempt = state?.attempt ?? null;
+  const running = attempt?.status === 'running';
+
+  let label = 'нет данных';
+  let labelClass = 'esp__label';
+  if (failed) {
+    label = 'статус недоступен';
+  } else if (state) {
+    if (!online) label = 'не в сети';
+    else if (state.up_to_date) {
+      label = 'актуальная';
+      labelClass += ' esp__label--ok';
+    } else if (mustUpd) {
+      label = 'есть обновление';
+      labelClass += ' esp__label--warn';
+    } else label = 'версия неизвестна';
   }
 
   return (
     <section className="esp" aria-label="Статус ESP32-S3">
-      <div className="esp__main">
-        <span className={`esp__dot${online ? ' esp__dot--on' : ''}`} aria-hidden="true" />
-        <span className="esp__name">ESP32-S3</span>
-        <span className="esp__state">{state ? (online ? 'онлайн' : 'офлайн') : 'опрос…'}</span>
+      <div className="esp__row">
+        <div className="esp__main">
+          <span className={`esp__dot${online ? ' esp__dot--on' : ''}`} aria-hidden="true" />
+          <span className="esp__name">ESP32-S3</span>
+          <span className="esp__state">{state ? (online ? 'онлайн' : 'офлайн') : 'опрос…'}</span>
+        </div>
+
+        <dl className="esp__meta">
+          <div>
+            <dt>прошивка</dt>
+            <dd>{state?.version ?? '—'}</dd>
+          </div>
+          <div>
+            <dt>слот</dt>
+            <dd>{state?.partition ?? '—'}</dd>
+          </div>
+          <div>
+            <dt>адрес</dt>
+            <dd>{state?.ip ?? '—'}</dd>
+          </div>
+        </dl>
+
+        <div className="esp__actions">
+          {mustUpd && (
+            <button
+              type="button"
+              className="esp__btn esp__btn--update"
+              disabled={busy !== null || running || !firmwareOk || !online}
+              onClick={() => act('update')}
+              title={
+                !firmwareOk
+                  ? 'нет образа прошивки в firmware/dist'
+                  : !online
+                    ? 'ESP не в сети'
+                    : 'запустить OTA'
+              }
+            >
+              Обновить {state?.version ?? '?'} → {state?.latest_version ?? '?'}
+            </button>
+          )}
+
+          <details className="esp__menu">
+            <summary className={labelClass}>
+              {label}
+              <span className="esp__caret" aria-hidden="true">
+                ▾
+              </span>
+            </summary>
+            <div className="esp__menu-body">
+              <button type="button" disabled={busy !== null} onClick={() => act('check')}>
+                {busy === 'check' ? 'проверяю…' : 'Проверить прошивку'}
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null || running || !firmwareOk || !online}
+                onClick={() => act('force')}
+                title={!firmwareOk ? 'нет образа прошивки' : 'перепрошить тем же образом'}
+              >
+                {busy === 'force' ? 'запускаю…' : 'Обновить принудительно'}
+              </button>
+              {!firmwareOk && <p className="esp__hint">нет образа в firmware/dist/esp32s3</p>}
+            </div>
+          </details>
+        </div>
       </div>
 
-      <dl className="esp__meta">
-        <div>
-          <dt>прошивка</dt>
-          <dd>{version ?? '—'}</dd>
-        </div>
-        <div>
-          <dt>слот</dt>
-          <dd>{state?.partition ?? '—'}</dd>
-        </div>
-        <div>
-          <dt>адрес</dt>
-          <dd>{state?.ip ?? '—'}</dd>
-        </div>
-      </dl>
-
-      <span className={badgeClass}>{badge}</span>
+      <div className="esp__foot">
+        <span className="esp__checked">проверено {shortTime(state?.checked_at ?? null)}</span>
+        <span className="esp__checked">сверка раз в 10 мин</span>
+        {attempt && (
+          <span className={`esp__attempt ${ATTEMPT_LABEL[attempt.status].cls}`}>
+            обновление {shortTime(attempt.started_at)}: {attempt.from_version ?? '?'} → {attempt.to_version ?? '?'}
+            {' · '}
+            {ATTEMPT_LABEL[attempt.status].text}
+            {attempt.status === 'ok' && attempt.finished_at ? ` (${shortTime(attempt.finished_at)})` : ''}
+            {attempt.status === 'failed' && attempt.error ? ` — ${attempt.error}` : ''}
+          </span>
+        )}
+        {error && <span className="esp__err">{error}</span>}
+      </div>
     </section>
   );
 }
