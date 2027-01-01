@@ -56,6 +56,7 @@ export default function EspStatus() {
   const [busy, setBusy] = useState<null | 'update' | 'force' | 'check'>(null);
   const [error, setError] = useState<string | null>(null);
   const fastRef = useRef(false);
+  const menuRef = useRef<HTMLDetailsElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -86,6 +87,7 @@ export default function EspStatus() {
   }, [load]);
 
   const act = async (kind: 'update' | 'force' | 'check') => {
+    if (menuRef.current) menuRef.current.open = false;
     setBusy(kind);
     setError(null);
     try {
@@ -171,7 +173,7 @@ export default function EspStatus() {
             </button>
           )}
 
-          <details className="esp__menu">
+          <details className="esp__menu" ref={menuRef}>
             <summary className={labelClass}>
               {label}
               <span className="esp__caret" aria-hidden="true">
