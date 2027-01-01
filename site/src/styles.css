@@ -436,6 +436,33 @@ main {
   color: #e5484d;
 }
 
+.esp__progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.esp__bar {
+  display: inline-block;
+  width: 120px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink-muted) 25%, transparent);
+  overflow: hidden;
+}
+
+.esp__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+
+.esp__progress-text {
+  color: var(--accent);
+}
+
 .esp__main {
   display: inline-flex;
   align-items: center;

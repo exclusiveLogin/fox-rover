@@ -78,9 +78,19 @@ typedef struct {
     char url[256];
 } ota_arg_t;
 
+/* прогресс OTA для GET /api/ota/status */
+static volatile int s_ota_active = 0;
+static volatile int s_ota_read = 0;
+static volatile int s_ota_total = -1;
+static volatile int s_ota_phase = 0; /* 0 idle, 1 download, 2 rebooting */
+
 static void ota_task(void *arg)
 {
     ota_arg_t *a = (ota_arg_t *)arg;
+    s_ota_active = 1;
+    s_ota_phase = 1;
+    s_ota_read = 0;
+    s_ota_total = -1;
     ESP_LOGI(TAG, "ota: start %s", a->url);
 
     esp_http_client_config_t http = {
@@ -96,13 +106,24 @@ static void ota_task(void *arg)
     esp_err_t err = esp_https_ota_begin(&cfg, &handle);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ota: begin failed: %s", esp_err_to_name(err));
+        s_ota_active = 0;
+        s_ota_phase = 0;
         free(a);
         vTaskDelete(NULL);
         return;
     }
 
+    int total = esp_https_ota_get_image_size(handle);
+    if (total > 0) {
+        s_ota_total = total;
+    }
+
     while (1) {
         err = esp_https_ota_perform(handle);
+        int rd = esp_https_ota_get_image_len_read(handle);
+        if (rd > 0) {
+            s_ota_read = rd;
+        }
         if (err == ESP_OK) {
             break;
         }
@@ -114,6 +135,8 @@ static void ota_task(void *arg)
     }
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ota: perform failed: %s", esp_err_to_name(err));
+        s_ota_active = 0;
+        s_ota_phase = 0;
         esp_https_ota_abort(handle);
         free(a);
         vTaskDelete(NULL);
@@ -121,15 +144,22 @@ static void ota_task(void *arg)
     }
     if (!esp_https_ota_is_complete_data_received(handle)) {
         ESP_LOGE(TAG, "ota: incomplete image");
+        s_ota_active = 0;
+        s_ota_phase = 0;
         esp_https_ota_abort(handle);
         free(a);
         vTaskDelete(NULL);
         return;
     }
 
+    /* все байты получены: дальше проверка образа, переключение слота и ребут */
+    s_ota_phase = 2;
+
     err = esp_https_ota_finish(handle);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ota: finish failed: %s", esp_err_to_name(err));
+        s_ota_active = 0;
+        s_ota_phase = 0;
         free(a);
         vTaskDelete(NULL);
         return;
@@ -154,6 +184,25 @@ static esp_err_t version_handler(httpd_req_t *req)
              "\"partition\":\"%s\",\"ota_url\":\"%s\"}\n",
              app->project_name, app->version, app->idf_ver,
              running ? running->label : "?", CONFIG_FOX_OTA_URL);
+
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, buf);
+}
+
+static esp_err_t ota_status_handler(httpd_req_t *req)
+{
+    int rd = s_ota_read;
+    int total = s_ota_total;
+    int pct = -1;
+    if (total > 0) {
+        long long p = (100LL * rd) / total;
+        pct = p > 100 ? 100 : (int)p;
+    }
+
+    char buf[192];
+    snprintf(buf, sizeof(buf),
+             "{\"active\":%s,\"phase\":%d,\"read\":%d,\"total\":%d,\"percent\":%d}\n",
+             s_ota_active ? "true" : "false", s_ota_phase, rd, total, pct);
 
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, buf);
@@ -220,10 +269,16 @@ static httpd_handle_t start_http(void)
         .method = HTTP_POST,
         .handler = ota_handler,
     };
+    httpd_uri_t ota_status = {
+        .uri = "/api/ota/status",
+        .method = HTTP_GET,
+        .handler = ota_status_handler,
+    };
     ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &version));
     ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &ota));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &ota_status));
 
-    ESP_LOGI(TAG, "http: :80  GET /api/version  POST /api/ota");
+    ESP_LOGI(TAG, "http: :80  GET /api/version  POST /api/ota  GET /api/ota/status");
     return srv;
 }
 

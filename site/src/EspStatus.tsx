@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 type Attempt = {
-  status: 'running' | 'ok' | 'failed';
+  status: 'running' | 'updating' | 'ok' | 'failed';
   from_version: string | null;
   to_version: string | null;
   from_partition: string | null;
@@ -9,6 +9,7 @@ type Attempt = {
   finished_at: string | null;
   force?: boolean;
   error?: string | null;
+  progress?: { read: number | null; total: number | null; percent: number | null; phase: number | null } | null;
 };
 
 type EspState = {
@@ -37,10 +38,16 @@ function shortTime(iso: string | null): string {
 }
 
 const ATTEMPT_LABEL: Record<Attempt['status'], { text: string; cls: string }> = {
-  running: { text: 'идёт…', cls: 'esp__attempt--run' },
+  running: { text: 'скачивание', cls: 'esp__attempt--run' },
+  updating: { text: 'обновление', cls: 'esp__attempt--run' },
   ok: { text: 'успешно', cls: 'esp__attempt--ok' },
   failed: { text: 'ошибка', cls: 'esp__attempt--fail' },
 };
+
+function kb(bytes: number | null | undefined): string {
+  if (!bytes || bytes <= 0) return '—';
+  return `${Math.round(bytes / 1024)} КБ`;
+}
 
 export default function EspStatus() {
   const [state, setState] = useState<EspState | null>(null);
@@ -90,7 +97,7 @@ export default function EspStatus() {
   const firmwareOk = state?.firmware?.available ?? false;
   const mustUpd = state?.must_upd ?? false;
   const attempt = state?.attempt ?? null;
-  const running = attempt?.status === 'running';
+  const running = attempt?.status === 'running' || attempt?.status === 'updating';
 
   let label = 'нет данных';
   let labelClass = 'esp__label';
@@ -185,6 +192,21 @@ export default function EspStatus() {
             {ATTEMPT_LABEL[attempt.status].text}
             {attempt.status === 'ok' && attempt.finished_at ? ` (${shortTime(attempt.finished_at)})` : ''}
             {attempt.status === 'failed' && attempt.error ? ` — ${attempt.error}` : ''}
+          </span>
+        )}
+        {running && attempt && (
+          <span className="esp__progress">
+            <span className="esp__bar" aria-hidden="true">
+              <span
+                className="esp__bar-fill"
+                style={{ width: `${Math.max(0, Math.min(100, attempt.progress?.percent ?? 0))}%` }}
+              />
+            </span>
+            <span className="esp__progress-text">
+              {attempt.status === 'updating' || (attempt.progress?.percent ?? 0) >= 100
+                ? 'перезагрузка…'
+                : `${attempt.progress?.percent ?? 0}% · ${kb(attempt.progress?.read)} / ${kb(attempt.progress?.total)}`}
+            </span>
           </span>
         )}
         {error && <span className="esp__err">{error}</span>}
