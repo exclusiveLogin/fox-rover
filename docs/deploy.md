@@ -9,7 +9,7 @@
 | Прошивка | `firmware/esp32s3/` | нижний уровень: моторы, энкодеры, стоп, датчики | `pio run` (ESP-IDF 5.x, PlatformIO) |
 | Сервис Pi | `robot/pi/` | мозг: команды, телеметрия, камера | `npm run build` → `dist`, `npm start` |
 | Сайт | `site/` | лендинг React+Vite, тема light/dark | `npm run build` → `site/dist` (коммитится в git) |
-| Раздача | `deploy/nginx.conf`, `docker-compose.yml` | nginx:1.27-alpine, порт 8080 | `docker compose up -d` |
+| Раздача | `deploy/Dockerfile`, `deploy/nginx.conf`, `docker-compose.yml` | nginx:1.27-alpine (образ с `/srv/site`, `/srv/firmware`), порт 8080 | `docker compose up -d --build` |
 | Инфраструктура Pi | systemd + NetworkManager | git, docker+compose, tailscale, AP `uap0` | настроено один раз |
 
 ## Адреса сайта
@@ -43,7 +43,7 @@ git pull --ff-only
 ```
 
 Этого достаточно, потому что `site/dist` **примонтирован в контейнер bind-монтом**
-(`./site/dist:/usr/share/nginx/html:ro`), а не запечён в образ: nginx читает файлы с диска,
+(`./site/dist:/srv/site:ro`), а не запечён в образ: nginx читает файлы с диска,
 пересборка образа не нужна.
 
 Нюансы:
@@ -51,7 +51,9 @@ git pull --ff-only
 | Что менял | Что сделать на Pi |
 |---|---|
 | только `site/dist` | `git pull` (индекс nginx-кеша обновляется ≤30 с; хочешь сразу — `docker compose exec site nginx -s reload`) |
+| только `firmware/dist` | `git pull` — файлы сразу по `/firmware/...` (nginx читает с диска) |
 | `deploy/nginx.conf` | `docker compose restart site` или `docker compose exec site nginx -s reload` |
+| `deploy/Dockerfile` | `docker compose up -d --build` |
 | `docker-compose.yml` | `docker compose up -d` |
 | нужен свежий образ nginx | `docker compose pull && docker compose up -d` |
 

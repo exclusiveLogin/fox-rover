@@ -45,7 +45,7 @@ tools/flash-from-pi.sh /dev/serial0
 ## OTA (по Wi-Fi, с Pi)
 
 Pi раздаёт образы тем же nginx: `http://10.42.0.1:8080/firmware/fox_rover-ota.bin`
-(volume `./firmware/dist/esp32s3:/usr/share/nginx/html/firmware:ro`).
+(volume `./firmware/dist/esp32s3:/srv/firmware:ro`; `location /firmware/ { alias /srv/firmware/; }`).
 
 ```bash
 # на Pi, ESP уже в сети (видно по /api/version)
