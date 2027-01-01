@@ -5,8 +5,12 @@ Node.js + TypeScript, сборка `tsc` в `dist/`.
 ```
 npm install --include=dev
 npm run build
+npm test
 npm start
 ```
+
+Проверка слайса 01 из корня репо: `node tools/dod/slice-01.mjs`.
+
 
 `--include=dev` обязателен: на хосте глобально `npm omit=dev`, без него `typescript` не ставится.
 
