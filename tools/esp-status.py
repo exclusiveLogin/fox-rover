@@ -164,6 +164,8 @@ def update_attempt(attempt: dict | None, online: bool, version: str | None,
     if (online and version and version == attempt.get("to_version")
             and (attempt.get("status") == "updating" or not same_version)):
         attempt = {**attempt, "status": "ok", "finished_at": now_iso()}
+        if attempt.get("progress"):
+            attempt["progress"] = {**attempt["progress"], "percent": 100, "phase": 2}
         save_attempt(attempt)
         return attempt
 
@@ -173,15 +175,17 @@ def update_attempt(attempt: dict | None, online: bool, version: str | None,
         save_attempt(attempt)
         return attempt
 
-    # прогресс от ESP
+    # прогресс от ESP (после ребута счётчик обнуляется — не затираем достигнутый)
     progress = attempt.get("progress")
     if ota:
-        progress = {
+        fresh = {
             "read": ota.get("read"),
             "total": ota.get("total"),
             "percent": ota.get("percent"),
             "phase": ota.get("phase"),
         }
+        if (fresh.get("percent") or -1) > 0 or not progress or (progress.get("percent") or -1) <= 0:
+            progress = fresh
 
     # все байты приняты, либо ESP ушёл на перезагрузку — статус «обновление»
     phase = (ota or {}).get("phase")
