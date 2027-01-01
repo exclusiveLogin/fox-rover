@@ -59,6 +59,20 @@ git pull --ff-only
 
 `docker compose up -d` идемпотентен: если конфиг не менялся, контейнер не пересоздаётся.
 
+## Статус ESP на сайте
+
+`tools/esp-status.py` (systemd-юнит `tools/esp-status.service`) опрашивает ESP раз в 8 с
+и отдаёт `http://0.0.0.0:8090/api/esp`; nginx (`location = /api/esp`) проксирует это в сайт.
+IP ESP берётся из DHCP-лизов Pi (`/var/lib/NetworkManager/dnsmasq-uap0.leases`, хостнейм `espressif`).
+
+Установка на Pi (один раз):
+
+```bash
+sudo cp ~/fox-rover/tools/esp-status.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now esp-status
+curl -s http://127.0.0.1:8090/api/esp
+```
+
 ## Обновление прошивки
 
 С хоста, по USB: `tools/build-firmware.sh` (сборка + упаковка в `firmware/dist/esp32s3/`),

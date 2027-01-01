@@ -1,0 +1,15 @@
+[Unit]
+Description=fox-rover: статус ESP32-S3 для сайта (/api/esp)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fox
+WorkingDirectory=/home/fox/fox-rover
+ExecStart=/usr/bin/python3 /home/fox/fox-rover/tools/esp-status.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

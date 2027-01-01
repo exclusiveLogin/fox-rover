@@ -16,5 +16,5 @@ ESPTOOL="${ESPTOOL:-$HOME/.venvs/esptool/bin/esptool}"
 
 echo "прошиваю $IMG -> $PORT"
 "$ESPTOOL" --chip esp32s3 --port "$PORT" --baud 460800 \
-  write_flash --flash_mode dio --flash_size 4MB 0x0 "$IMG"
+  write_flash --flash_mode dio --flash_size 16MB 0x0 "$IMG"
 echo "OK. Проверка: tools/ota-push.sh <ip-esp> (версия по GET /api/version)"

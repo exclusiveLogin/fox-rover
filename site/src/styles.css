@@ -255,6 +255,111 @@ main {
   filter: brightness(1.06);
 }
 
+/* ── статус ESP32-S3 ─────────────────────────────────── */
+
+.esp {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(12px, 2vw, 26px);
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+}
+
+.esp__main {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.esp__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  opacity: 0.5;
+  flex: none;
+}
+
+.esp__dot--on {
+  background: #2ecc71;
+  opacity: 1;
+  box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.55);
+  animation: esp-pulse 2.2s ease-out infinite;
+}
+
+@keyframes esp-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 9px rgba(46, 204, 113, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(46, 204, 113, 0);
+  }
+}
+
+.esp__name {
+  font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, monospace;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.esp__state {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.esp__meta {
+  display: flex;
+  gap: clamp(12px, 2vw, 24px);
+  margin: 0;
+  flex: 1;
+  min-width: 240px;
+}
+
+.esp__meta dt {
+  font-family: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-muted);
+  margin-bottom: 2px;
+}
+
+.esp__meta dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.esp__badge {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px dashed var(--line);
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.esp__badge--ok {
+  border-style: solid;
+  border-color: color-mix(in srgb, #2ecc71 45%, var(--line));
+  color: color-mix(in srgb, #2ecc71 70%, var(--ink));
+}
+
+.esp__badge--warn {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .stats {
   grid-column: 1 / -1;
   display: grid;
