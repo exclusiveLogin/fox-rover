@@ -65,3 +65,9 @@ node tools/dod/slice-11.mjs
 ```
 
 Слайс 11: fake CAM, прокси `/cam/photo|led|stream`, JPEG, snapshot.cam.online.
+
+```
+node tools/dod/slice-08.mjs
+```
+
+Слайс 08: preview `/pult`, fake CAM/devices, Playwright органы и чип OTA.

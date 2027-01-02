@@ -13,4 +13,5 @@
 | SSH | выкладка `robot/pi` и `git pull` | `tools/pi-run.py` |
 | после 10 | PCA `0x40` | скан: шина i2c-2, адреса 0x40 нет |
 | после 07 | login/ABOUT на живом `:8080` | после выкладки dist + Pi `:8100` + nginx session |
-| после 11 | CAM 0.2.0: стрим/фото/LED | live сейчас 0.1.1, `/photo` 404; OTA после dist на Pi |
+| после 11 | CAM 0.2.0: стрим/фото/LED | OTA дошла до 100%, плата откатилась на 0.1.1 |
+| после 08 | пульт на `:8080/pult` | после dist + `robot/pi` + nginx `/ws` `/drive` |

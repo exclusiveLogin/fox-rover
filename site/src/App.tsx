@@ -1,8 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useTheme } from './app/theme';
+import { Shell } from './app/Shell';
 import About from './pages/About';
 import Login from './pages/Login';
-import PultStub from './pages/PultStub';
+import Pult from './pages/Pult';
+import WorkStub from './pages/WorkStub';
 import { useEffect, useState } from 'react';
 import { fetchSession } from './app/session';
 
@@ -15,7 +17,7 @@ function HomeRedirect() {
   return <Navigate to={to} replace />;
 }
 
-/** Роутинг слайса 07: login, ABOUT, редирект /. */
+/** Роутинг: login, ABOUT, пульт; dash/settings — каркас до 09. */
 export default function App() {
   const { theme, toggle } = useTheme();
   return (
@@ -23,7 +25,30 @@ export default function App() {
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<Login theme={theme} onToggle={toggle} />} />
       <Route path="/about" element={<About theme={theme} onToggle={toggle} />} />
-      <Route path="/pult" element={<PultStub />} />
+      <Route
+        path="/pult"
+        element={
+          <Shell theme={theme} onToggle={toggle}>
+            <Pult />
+          </Shell>
+        }
+      />
+      <Route
+        path="/dash"
+        element={
+          <Shell theme={theme} onToggle={toggle}>
+            <WorkStub title="Дашборд" />
+          </Shell>
+        }
+      />
+      <Route
+        path="/settings"
+        element={
+          <Shell theme={theme} onToggle={toggle}>
+            <WorkStub title="Настройки" />
+          </Shell>
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
