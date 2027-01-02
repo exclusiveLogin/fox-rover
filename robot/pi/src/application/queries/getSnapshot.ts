@@ -4,6 +4,7 @@
 
 import type { DriveOut } from '../drive/driveService.js';
 import type { PanState } from '../../domain/servo/pan.js';
+import type { CamStatus } from '../../infrastructure/cam/camProxy.js';
 import type { S3LinkState } from '../telemetry/s3Link.js';
 import type { FsmState } from '../../domain/fsm/state.js';
 
@@ -53,6 +54,7 @@ export function getSnapshot(opts: {
   drive: DriveOut;
   startedAt: number;
   pan: PanState & { fake: boolean };
+  cam?: CamStatus;
 }): SnapshotDto {
   const t = opts.link.telem;
   const hello = opts.link.hello;
@@ -70,12 +72,12 @@ export function getSnapshot(opts: {
       fw: hello ? `${hello.fwMajor}.${hello.fwMinor}.${hello.fwPatch}` : null,
     },
     cam: {
-      online: false,
-      ip: null,
+      online: opts.cam?.online ?? false,
+      ip: opts.cam?.ip ?? null,
       rssi: null,
       psram_mb: null,
-      led: null,
-      stream_clients: null,
+      led: opts.cam?.led ?? null,
+      stream_clients: opts.cam?.stream_clients ?? null,
     },
     drive: {
       left: t ? t.leftApplied : 0,

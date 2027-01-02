@@ -59,3 +59,9 @@ node tools/dod/slice-10.mjs
 ```
 
 Слайс 10: `POST /pan {deg,speed}`, 401 без cookie, фейк I2C, скорость меняет время.
+
+```
+node tools/dod/slice-11.mjs
+```
+
+Слайс 11: fake CAM, прокси `/cam/photo|led|stream`, JPEG, snapshot.cam.online.

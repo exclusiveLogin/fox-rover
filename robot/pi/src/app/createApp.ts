@@ -20,6 +20,7 @@ import { openI2cBus } from '../infrastructure/i2c/openBus.js';
 import { Pca9685 } from '../infrastructure/i2c/pca9685.js';
 import type { I2cBus } from '../infrastructure/i2c/i2cBus.js';
 import { FakeI2cBus } from '../infrastructure/i2c/fakeI2cBus.js';
+import { createCamProxy } from '../infrastructure/cam/camProxy.js';
 import { createHttpServer } from '../presentation/http/createHttpServer.js';
 import { createWsHub, type WsHub } from '../presentation/ws/createWsHub.js';
 
@@ -49,6 +50,14 @@ export function createApp(config: PiConfig = loadEnv()): App {
   let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   let wsTimer: ReturnType<typeof setInterval> | null = null;
   let hub: WsHub | null = null;
+  let camTimer: ReturnType<typeof setInterval> | null = null;
+  let camHost: string | null = null;
+
+  const cam = createCamProxy({
+    config,
+    log,
+    camHost: () => camHost,
+  });
 
   const snapshot = () =>
     getSnapshot({
@@ -57,6 +66,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
       drive: drive.getLast(),
       startedAt,
       pan: { ...pan.getState(), fake: pan.fake },
+      cam: cam.status(),
     });
 
   const stopKeepalive = (): void => {
@@ -120,6 +130,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
     },
     getPan: () => ({ ...pan.getState(), fake: pan.fake }),
     setPan: (deg, speed) => ({ ok: true, pan: pan.setPan(deg, speed) }),
+    cam,
     config,
     sessions,
     log,
@@ -159,6 +170,22 @@ export function createApp(config: PiConfig = loadEnv()): App {
       cmd.setTarget(s3);
       log.info(s3 ? `s3 host ${s3}` : `s3 host не найден (${config.s3Hostname})`);
 
+      camHost = resolveS3Host({
+        hostname: config.camHostname,
+        cmdHost: config.camCmdHost,
+        leasesPath: process.env.FOX_DHCP_LEASES,
+      });
+      log.info(camHost ? `cam host ${camHost}` : `cam host не найден (${config.camHostname})`);
+      await cam.probe();
+      camTimer = setInterval(() => {
+        camHost = resolveS3Host({
+          hostname: config.camHostname,
+          cmdHost: config.camCmdHost,
+          leasesPath: process.env.FOX_DHCP_LEASES,
+        });
+        void cam.probe();
+      }, 2000);
+
       await new Promise<void>((resolve, reject) => {
         server.once('error', reject);
         server.listen(config.httpPort, config.httpHost, () => {
@@ -177,6 +204,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
         onClients: (n) => {
           if (n > 0) setOperatorLink(true);
           else setOperatorLink(false);
+          void cam.notifyClient(n > 0);
         },
       });
       wsTimer = setInterval(() => {
@@ -187,6 +215,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
       drive.stopDemo();
       pan.stop();
       stopKeepalive();
+      if (camTimer) clearInterval(camTimer);
       if (wsTimer) clearInterval(wsTimer);
       hub?.close();
       cmd.close();

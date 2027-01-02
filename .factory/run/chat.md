@@ -24,3 +24,5 @@
 - R07: только motion/отступы login и ABOUT, без новых функций. PR #32.
 - SSH на Pi открылся через `tools/pi-run.py`.
 - Слайс 10: PAN `{deg,speed}`, фейк без PCA. Live: `/dev/i2c-2`, `0x40` нет.
+- Main ушёл вперёд: PR #34, S3 0.2.4, CAM 0.1.1 (проба Pi ждёт IP).
+- Слайс 11: CAM 0.2.0 глаза + прокси `/cam/*`. Host DoD зелёный. Live CAM ещё 0.1.1.

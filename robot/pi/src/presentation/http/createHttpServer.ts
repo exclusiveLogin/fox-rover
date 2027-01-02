@@ -17,6 +17,7 @@ import {
   type SessionStore,
 } from '../../application/auth/sessionStore.js';
 import type { PiConfig } from '../../infrastructure/config/loadEnv.js';
+import type { CamProxy } from '../../infrastructure/cam/camProxy.js';
 
 export type DriveRaw = {
   left: number;
@@ -40,6 +41,7 @@ export type HttpDeps = {
   estop?: () => { ok: boolean; error?: string };
   getPan?: () => { deg: number; target: number; speed: number; moving: boolean; fake: boolean };
   setPan?: (deg: number, speed?: number) => { ok: boolean; error?: string; pan?: unknown };
+  cam?: CamProxy;
   config: PiConfig;
   sessions: SessionStore;
   log: Logger;
@@ -167,6 +169,30 @@ export function createHttpServer(deps: HttpDeps): Server {
     if (req.method === 'GET' && path === '/pan' && deps.getPan) {
       sendJson(res, 200, { ok: true, pan: deps.getPan() });
       return;
+    }
+
+    if (deps.cam && path.startsWith('/cam/')) {
+      if (!authed(req)) {
+        deny(res);
+        return;
+      }
+      const t = deps.cam.target();
+      if (path === '/cam/stream' && req.method === 'GET') {
+        deps.cam.pipe(req, res, t?.stream ?? deps.config.camStreamPort, '/', true);
+        return;
+      }
+      if (path === '/cam/photo' && req.method === 'GET') {
+        deps.cam.pipe(req, res, t?.http ?? deps.config.camHttpPort, '/photo', false);
+        return;
+      }
+      if (path === '/cam/led' && (req.method === 'GET' || req.method === 'POST')) {
+        deps.cam.pipe(req, res, t?.http ?? deps.config.camHttpPort, '/led', false);
+        return;
+      }
+      if (path === '/cam/led/toggle' && req.method === 'POST') {
+        deps.cam.pipe(req, res, t?.http ?? deps.config.camHttpPort, '/led/toggle', false);
+        return;
+      }
     }
 
     const guarded = new Set([

@@ -39,7 +39,7 @@ Default `ota_url`: `http://10.42.0.1:8080/firmware/esp32cam/fox_rover_cam-ota.bi
 
 После OTA — reboot, `esp_ota_mark_app_valid_cancel_rollback` при успешном старте.
 
-Текущая заготовка 0.1.0 уже отдаёт OTA-тройку. Слайс 11 добавляет `/photo`, `/led`, `/api/client` и MJPEG `:81`.
+Заготовка 0.1.x отдаёт OTA-тройку. Слайс 11 (прошивка **0.2.0**) добавляет `/photo`, `/led`, `/api/client` и MJPEG `:81`.
 
 ## MJPEG :81
 
