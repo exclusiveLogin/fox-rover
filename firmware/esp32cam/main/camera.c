@@ -10,6 +10,8 @@
 
 #include "esp_camera.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #define TAG "fox_cam_eye"
 
@@ -31,10 +33,22 @@
 #define CAM_PIN_PCLK 22
 
 static bool s_ready = false;
+static volatile int s_streaming = 0;
+static volatile int s_frame_fails = 0;
 
 bool cam_ready(void)
 {
     return s_ready;
+}
+
+bool cam_streaming(void)
+{
+    return s_streaming != 0;
+}
+
+int cam_frame_fails(void)
+{
+    return s_frame_fails;
 }
 
 bool fox_cam_init(void)
@@ -78,6 +92,17 @@ bool fox_cam_init(void)
     return true;
 }
 
+void cam_release(void)
+{
+    if (!s_ready) {
+        return;
+    }
+    esp_camera_deinit();
+    s_ready = false;
+    s_streaming = 0;
+    ESP_LOGW(TAG, "camera: released for OTA");
+}
+
 esp_err_t cam_photo_handler(httpd_req_t *req)
 {
     if (!s_ready) {
@@ -110,12 +135,18 @@ esp_err_t cam_stream_handler(httpd_req_t *req)
     httpd_resp_set_type(req, "multipart/x-mixed-replace;boundary=frame");
     httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
 
+    s_streaming = 1;
+    s_frame_fails = 0;
     while (res == ESP_OK) {
         camera_fb_t *fb = esp_camera_fb_get();
         if (!fb) {
-            res = ESP_FAIL;
-            break;
+            /* Камера не отдала кадр: это не обрыв клиента. */
+            s_frame_fails++;
+            ESP_LOGW(TAG, "frame capture fail %d", s_frame_fails);
+            vTaskDelay(pdMS_TO_TICKS(50));
+            continue;
         }
+        s_frame_fails = 0;
         int n = snprintf(part, sizeof(part),
                          "--%s\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",
                          BOUNDARY, (unsigned)fb->len);
@@ -127,7 +158,9 @@ esp_err_t cam_stream_handler(httpd_req_t *req)
             res = httpd_resp_send_chunk(req, "\r\n", 2);
         }
         esp_camera_fb_return(fb);
+        /* send fail = Pi закрыл :81 или сеть моргнула; Wi-Fi recovery смотрит пробу. */
     }
+    s_streaming = 0;
     httpd_resp_send_chunk(req, NULL, 0);
     return res;
 }
