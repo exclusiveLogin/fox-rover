@@ -459,6 +459,7 @@ static void start_stream(void)
     cfg.server_port = 81;
     cfg.ctrl_port = 32769;
     cfg.lru_purge_enable = true;
+    cfg.task_priority = 3; /* ниже управляющего :80 (5), чтобы LED/фото не голодали */
     httpd_handle_t srv = NULL;
     esp_err_t err = httpd_start(&srv, &cfg);
     if (err != ESP_OK) {
