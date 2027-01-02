@@ -239,8 +239,8 @@ export function PiStatus() {
       </dl>
 
       <div className="esp__charts">
-        <UtilChart samples={state?.util ?? []} pick={(s) => s.cpu_pct} label="CPU %" max={100} />
-        <UtilChart samples={state?.util ?? []} pick={(s) => s.mem_pct} label="RAM %" max={100} />
+        <UtilChart samples={state?.util ?? []} pick={(s) => s.cpu_pct} label="CPU %" />
+        <UtilChart samples={state?.util ?? []} pick={(s) => s.mem_pct} label="RAM %" />
       </div>
 
       {state?.log?.length ? (
