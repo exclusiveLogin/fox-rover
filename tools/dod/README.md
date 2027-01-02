@@ -83,3 +83,9 @@ node tools/dod/slice-09.mjs
 ```
 
 Слайс 09: `/settings` save/reload, `/dash`, виджеты OTA.
+
+```
+node tools/dod/slice-r09.mjs
+```
+
+Слайс R09: dash/settings, скрины до/после.
