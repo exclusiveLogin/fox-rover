@@ -122,26 +122,39 @@ async function main() {
 
     await page.goto(`http://${host}:${previewPort}/settings`, { waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Настройки' }).waitFor();
-    await page.getByText('ESP32-S3').waitFor();
-    await page.getByText('ESP32-CAM').waitFor();
-    await page.locator('label', { hasText: 'expo' }).locator('input').fill('20');
+    await page.getByRole('application', { name: 'проба XY' }).waitFor();
+    await page.locator('label', { hasText: 'газ' }).locator('input').fill('20');
     await page.getByRole('button', { name: 'Сохранить' }).waitFor();
     await page.screenshot({ path: resolve(shots, 'settings-dirty-desktop.png'), fullPage: true });
     await page.getByRole('button', { name: 'Сохранить' }).click();
     await page.getByRole('button', { name: 'Сохранить' }).waitFor({ state: 'hidden' });
     await page.reload({ waitUntil: 'networkidle' });
-    const expoVal = await page.locator('label', { hasText: 'expo' }).locator('input').inputValue();
-    if (expoVal !== '20') throw new Error(`expo после reload: ${expoVal}`);
+    const expoVal = await page.locator('label', { hasText: 'газ' }).locator('input').inputValue();
+    if (expoVal !== '20') throw new Error(`expo газ после reload: ${expoVal}`);
     await page.screenshot({ path: resolve(shots, 'settings-saved-desktop.png'), fullPage: true });
+
+    await page.goto(`http://${host}:${previewPort}/devices`, { waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Устройства' }).waitFor();
+    await page.locator('.esp__name', { hasText: 'Raspberry Pi 3B+' }).waitFor();
+    await page.locator('.esp__name', { hasText: 'ESP32-S3' }).waitFor();
+    await page.locator('.esp__name', { hasText: 'ESP32-CAM' }).waitFor();
+    await page.screenshot({ path: resolve(shots, 'devices-desktop.png'), fullPage: true });
 
     await page.goto(`http://${host}:${previewPort}/dash`, { waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Дашборд' }).waitFor();
-    await page.waitForTimeout(400);
+    await page.locator('.dash__log li').first().waitFor();
+    const logBefore = await page.locator('.dash__log li').count();
+    await page.waitForTimeout(1500);
+    const logAfter = await page.locator('.dash__log li').count();
+    if (logAfter > 80) throw new Error(`лог дашборда разросся: ${logAfter}`);
+    if (logAfter > logBefore + 2) throw new Error(`лог дашборда шумит в idle: ${logBefore} → ${logAfter}`);
     await page.screenshot({ path: resolve(shots, 'dash-desktop.png'), fullPage: true });
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`http://${host}:${previewPort}/settings`, { waitUntil: 'networkidle' });
     await page.screenshot({ path: resolve(shots, 'settings-mobile.png'), fullPage: true });
+    await page.goto(`http://${host}:${previewPort}/devices`, { waitUntil: 'networkidle' });
+    await page.screenshot({ path: resolve(shots, 'devices-mobile.png'), fullPage: true });
     await browser.close();
 
     console.log(JSON.stringify({ ok: true, settings: again.settings, shots }, null, 2));

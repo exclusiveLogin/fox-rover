@@ -44,6 +44,7 @@ export function Shell({
         <nav className="topbar__nav topbar__nav--work">
           <NavLink to="/pult">Пульт</NavLink>
           <NavLink to="/dash">Дашборд</NavLink>
+          <NavLink to="/devices">Устройства</NavLink>
           <NavLink to="/settings">Настройки</NavLink>
           <NavLink to="/settings/map">Назначения</NavLink>
           <NavLink to="/about">О проекте</NavLink>

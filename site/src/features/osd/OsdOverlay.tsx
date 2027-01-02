@@ -21,7 +21,7 @@ export type SnapshotView = {
   drive: { left: number; right: number; cmd_left: number; cmd_right: number; stop_mode: number };
   pi_uptime_s: number;
   pi_heap_kb: number;
-  pan: { deg: number };
+  pan: { deg: number; x?: number; y?: number };
   link_guard_trip: boolean;
   estop: boolean;
   lidar?: {
@@ -72,34 +72,28 @@ export function OsdOverlay({
   const cam = snap?.cam;
   const mot = snap ? Math.round((Math.abs(snap.drive.left) + Math.abs(snap.drive.right)) / 20) : null;
   return (
-    <div className="osd" aria-hidden={!on}>
-      <div className="osd__c osd__tl">
-        <div className={rssiClass(s3?.rssi ?? null)}>S3 RSSI {dash(s3?.rssi)}</div>
-        <div>S3 {dash(s3?.ip)}</div>
-        <div>CAM {dash(cam?.ip)}</div>
-        <div className={rssiClass(cam?.rssi ?? null)}>CAM RSSI {dash(cam?.rssi)}</div>
-      </div>
-      <div className="osd__c osd__tr">
-        <div>S3 up {dash(s3?.uptime_s)}</div>
-        <div>Pi up {dash(snap?.pi_uptime_s)}</div>
-        <div className={heapClass(s3?.heap_kb ?? null)}>S3 heap {dash(s3?.heap_kb)}</div>
-        <div>Pi heap {dash(snap?.pi_heap_kb)}</div>
-        <div>PSRAM {dash(cam?.psram_mb)}</div>
-      </div>
-      <div className="osd__c osd__bl">
-        <div>
-          L {dash(snap?.drive.left)} R {dash(snap?.drive.right)}
-        </div>
-        <div>MOT {dash(mot)}%</div>
-        <div>CV {motion ?? '—'}</div>
-        <div>PAN {dash(snap?.pan.deg)}°</div>
-      </div>
-      <div className="osd__c osd__br">
-        <div>LED {cam?.led === null || cam?.led === undefined ? '—' : cam.led ? 'ON' : 'OFF'}</div>
-        <div>stream {dash(cam?.stream_clients)}</div>
-        <div>{snap?.state ?? '—'}</div>
-        <div>fw {dash(s3?.fw)}</div>
-      </div>
+    <div className="osd osd--bar" aria-hidden={!on}>
+      <span className={rssiClass(s3?.rssi ?? null)}>S3 RSSI {dash(s3?.rssi)}</span>
+      <span>S3 {dash(s3?.ip)}</span>
+      <span>CAM {dash(cam?.ip)}</span>
+      <span className={rssiClass(cam?.rssi ?? null)}>CAM RSSI {dash(cam?.rssi)}</span>
+      <span>S3 up {dash(s3?.uptime_s)}</span>
+      <span>Pi up {dash(snap?.pi_uptime_s)}</span>
+      <span className={heapClass(s3?.heap_kb ?? null)}>S3 heap {dash(s3?.heap_kb)}</span>
+      <span>Pi heap {dash(snap?.pi_heap_kb)}</span>
+      <span>PSRAM {dash(cam?.psram_mb)}</span>
+      <span>
+        L {dash(snap?.drive.left)} R {dash(snap?.drive.right)}
+      </span>
+      <span>MOT {dash(mot)}%</span>
+      <span>CV {motion ?? '—'}</span>
+      <span>
+        PAN {dash(snap?.pan.x ?? snap?.pan.deg)}°/{dash(snap?.pan.y)}°
+      </span>
+      <span>LED {cam?.led === null || cam?.led === undefined ? '—' : cam.led ? 'ON' : 'OFF'}</span>
+      <span>stream {dash(cam?.stream_clients)}</span>
+      <span>{snap?.state ?? '—'}</span>
+      <span>fw {dash(s3?.fw)}</span>
     </div>
   );
 }

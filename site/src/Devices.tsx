@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import EspStatus from './EspStatus';
+import { PiStatus } from './features/ota/PiStatus';
 
-type DeviceRef = { id: string; name: string; chip: string | null };
+type DeviceRef = { id: string; name: string; chip: string | null; kind?: string };
 
-/** Список устройств из devices.json (через /api/devices) → виджет на каждое. */
+/** Список устройств из /api/devices → виджет Pi или платы. */
 export default function Devices() {
   const [devices, setDevices] = useState<DeviceRef[] | null>(null);
 
@@ -31,9 +32,13 @@ export default function Devices() {
 
   return (
     <>
-      {devices.map((d) => (
-        <EspStatus key={d.id} id={d.id} name={d.name} chip={d.chip} />
-      ))}
+      {devices.map((d) =>
+        d.id === 'pi' || d.kind === 'git' ? (
+          <PiStatus key={d.id} />
+        ) : (
+          <EspStatus key={d.id} id={d.id} name={d.name} chip={d.chip} />
+        ),
+      )}
     </>
   );
 }

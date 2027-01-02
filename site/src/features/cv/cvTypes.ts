@@ -38,7 +38,6 @@ export type CvColors = {
 };
 
 export type LayerId =
-  | 'gray'
   | 'edges'
   | 'lines'
   | 'horizon'
@@ -96,7 +95,6 @@ export const DEFAULT_COLORS: CvColors = {
 };
 
 export const DEFAULT_LAYERS: CvLayers = {
-  gray: false,
   edges: true,
   lines: true,
   horizon: true,
@@ -108,5 +106,5 @@ export const DEFAULT_LAYERS: CvLayers = {
   poi: true,
 };
 
-export const SCENE_LAYER_IDS: LayerId[] = ['gray', 'edges', 'lines', 'horizon', 'grid', 'walls'];
+export const SCENE_LAYER_IDS: LayerId[] = ['edges', 'lines', 'horizon', 'grid', 'walls'];
 export const MOTION_LAYER_IDS: LayerId[] = ['mask', 'contours', 'bb'];

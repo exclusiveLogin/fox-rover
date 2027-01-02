@@ -120,10 +120,14 @@ async function main() {
       const ready = await page.locator('.cv').getAttribute('data-cv-ready').catch(() => '');
       throw new Error(`CV не ready: status=${status} ready=${ready}; ${err instanceof Error ? err.message : err}`);
     }
-    await page.getByRole('button', { name: 'Scene' }).click();
-    await page.getByRole('button', { name: 'Motion' }).click();
-    await page.getByRole('button', { name: 'POI' }).click();
+    await page.locator('.cv-tile[aria-label="Scene"]').click();
+    await page.locator('.cv-tile[aria-label="Motion"]').click();
+    await page.locator('.cv-tile[aria-label="POI"]').click();
     await page.getByLabel('Edges').waitFor();
+    await page.getByLabel('Gray').waitFor();
+    if (await page.getByLabel('Gray').evaluate((el) => el.tagName !== 'INPUT')) {
+      throw new Error('Gray должен быть ползунком');
+    }
     await page.getByLabel('вебка').waitFor();
     await page.screenshot({ path: resolve(shots, 'cv-pult-desktop.png'), fullPage: true });
 

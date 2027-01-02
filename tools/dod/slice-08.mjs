@@ -122,8 +122,9 @@ async function main() {
     await page.waitForTimeout(400);
     await page.getByRole('button', { name: 'Фото' }).click();
     await page.getByRole('button', { name: 'LED' }).click();
-    await page.getByLabel('PAN 90°').waitFor().catch(() => undefined);
-    await page.locator('.pult__pan input').fill('30');
+    await page.getByRole('application', { name: 'подвес' }).waitFor();
+    await page.getByLabel('подвес X 90°').waitFor();
+    await page.getByLabel('подвес Y 90°').waitFor();
     await page.getByLabel('один стик').check();
     await page.getByRole('button', { name: 'STOP', exact: true }).click();
     await page.getByRole('button', { name: 'Estop' }).click();

@@ -3,6 +3,26 @@ import { apiPost } from '../app/api';
 import type { SnapshotView } from '../features/osd/OsdOverlay';
 
 type Row = { t: number; left: number; right: number; rssi: number | null; heap: number | null };
+type LogLine = { id: number; text: string };
+
+/** Хвост лога сессии: старые строки вытесняются с головы. */
+const LOG_CAP = 80;
+
+/** Часы с миллисекундами — WS идёт чаще секунды. */
+function clock(t: number): string {
+  const d = new Date(t);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  const ms = String(d.getMilliseconds()).padStart(3, '0');
+  return `${hh}:${mm}:${ss}.${ms}`;
+}
+
+/** FIFO: новая строка в хвост, при переполнении снимаем голову. */
+function pushFifo(prev: LogLine[], line: LogLine, cap: number): LogLine[] {
+  if (prev.length < cap) return [...prev, line];
+  return [...prev.slice(prev.length - cap + 1), line];
+}
 
 function drawScan(
   canvas: HTMLCanvasElement,
@@ -34,11 +54,14 @@ function drawScan(
 /** Дашборд: live-ряды, лог сессии, сканы лидаров. */
 export default function Dash() {
   const [rows, setRows] = useState<Row[]>([]);
-  const [log, setLog] = useState<string[]>([]);
+  const [log, setLog] = useState<LogLine[]>([]);
   const [snap, setSnap] = useState<SnapshotView | null>(null);
   const [linearOn, setLinearOn] = useState(false);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const scan = useRef<HTMLCanvasElement | null>(null);
+  const logBox = useRef<HTMLOListElement | null>(null);
+  const lastSig = useRef('');
+  const seq = useRef(0);
 
   useEffect(() => {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -56,9 +79,15 @@ export default function Dash() {
           heap: next.s3.heap_kb,
         };
         setRows((prev) => [...prev.slice(-119), row]);
-        setLog((prev) =>
-          [`${new Date().toLocaleTimeString()} L${row.left} R${row.right} ${next.state}`, ...prev].slice(0, 40),
-        );
+        const sig = `${row.left}|${row.right}|${next.state}`;
+        if (sig !== lastSig.current) {
+          lastSig.current = sig;
+          const line: LogLine = {
+            id: ++seq.current,
+            text: `${clock(row.t)} L${row.left} R${row.right} ${next.state}`,
+          };
+          setLog((prev) => pushFifo(prev, line, LOG_CAP));
+        }
       } catch {
         /* битый кадр */
       }
@@ -90,6 +119,11 @@ export default function Dash() {
   useEffect(() => {
     if (scan.current) drawScan(scan.current, snap?.lidar?.scan360.points ?? []);
   }, [snap]);
+
+  useEffect(() => {
+    const el = logBox.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [log]);
 
   const last = rows[rows.length - 1];
   const lidar = snap?.lidar;
@@ -138,9 +172,9 @@ export default function Dash() {
           линейный TS01
         </label>
       </section>
-      <ol className="dash__log">
+      <ol className="dash__log" ref={logBox} data-log-count={log.length}>
         {log.map((line) => (
-          <li key={line}>{line}</li>
+          <li key={line.id}>{line.text}</li>
         ))}
       </ol>
     </main>

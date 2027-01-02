@@ -1,11 +1,13 @@
 {
-  "_comment": "Реестр железок для Pi: кто есть, чем опознать, какой образ ему раздавать. ota_base — префикс URL, по которому nginx отдаёт firmware/dist.",
+  "_comment": "Реестр железок для Pi: кто есть, чем опознать, какой образ ему раздавать. ota_base — префикс URL, по которому nginx отдаёт firmware/dist. Pi в этот список не входит: его статус — Git, /api/device/pi.",
   "ota_base": "http://10.42.0.1:8080/firmware",
   "devices": [
     {
       "id": "rover",
       "name": "ESP32-S3 · нижний уровень",
       "chip": "esp32s3",
+      "role": "спинной мозг",
+      "desc": "ESP32-S3: гусеницы L298N, link guard, UDP с Pi, WS2812, OTA. Веб-пульта на плате нет.",
       "mac": "1c:db:d4:74:7d:38",
       "hostname": "fox-s3",
       "dist": "firmware/dist/esp32s3",
@@ -15,6 +17,8 @@
       "id": "cam",
       "name": "ESP32-CAM",
       "chip": "esp32cam",
+      "role": "глаза",
+      "desc": "ESP32-CAM: MJPEG :81, фото и LED :80, hostname fox-cam. Наружу только через Pi.",
       "mac": "e0:8c:fe:30:5b:b4",
       "hostname": "fox-cam",
       "dist": "firmware/dist/esp32cam",

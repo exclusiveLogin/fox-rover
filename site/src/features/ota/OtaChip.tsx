@@ -38,6 +38,8 @@ export function OtaChip() {
   const hot = devices.filter(
     (d) => d.must_upd || d.attempt?.status === 'running' || d.attempt?.status === 'updating',
   );
+
+  const chipName = (id: string) => (id === 'cam' ? 'CAM' : id === 'pi' ? 'Pi' : 'S3');
   if (hot.length === 0) return null;
 
   const running = hot.some((d) => d.attempt?.status === 'running' || d.attempt?.status === 'updating');
@@ -57,14 +59,14 @@ export function OtaChip() {
           {hot.map((d) => (
             <div key={d.id} className="ota-chip__row">
               <div>
-                {d.id === 'cam' ? 'CAM' : 'S3'} {d.version ?? '—'} → {d.latest_version ?? '—'}
+                {chipName(d.id)} {d.version ?? '—'} → {d.latest_version ?? '—'}
               </div>
               <button type="button" className="btn" onClick={() => void update(d.id)}>
                 Обновить
               </button>
             </div>
           ))}
-          <Link to="/settings#ota">Все виджеты</Link>
+          <Link to="/devices">Все виджеты</Link>
         </div>
       ) : null}
     </div>

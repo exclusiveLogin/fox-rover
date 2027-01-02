@@ -110,6 +110,13 @@ async function main() {
 
     await page.goto(`http://${host}:${previewPort}/settings/map`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: 'Назначения' }).waitFor();
+    await page.getByLabel('STOP key', { exact: true }).click();
+    await page.getByText('Жду ввод').waitFor();
+    await page.waitForTimeout(250);
+    await page.keyboard.press('q');
+    await page.getByLabel('STOP key', { exact: true }).getByText('Q').waitFor();
+    await page.getByLabel('сброс STOP key', { exact: true }).click();
+    await page.getByLabel('STOP key', { exact: true }).getByText('Space').waitFor();
     await page.waitForTimeout(700);
     await page.screenshot({ path: resolve(shots, 'map-desktop.png'), fullPage: true });
     await page.getByLabel('скрыть STOP').check();

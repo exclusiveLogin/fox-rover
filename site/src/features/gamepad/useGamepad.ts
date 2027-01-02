@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { buttonPressed, padToDrive, type PadDrive } from './padMap';
+import { buttonPressed, padToDriveMapped, type PadDrive } from './padMap';
 import { loadMap } from '../input/inputMap';
 
 export type PadState = {
@@ -8,6 +8,8 @@ export type PadState = {
   drive: PadDrive;
   stop: boolean;
   estop: boolean;
+  axes: number[];
+  buttons: boolean[];
 };
 
 const IDLE: PadState = {
@@ -16,6 +18,8 @@ const IDLE: PadState = {
   drive: { x: 0, y: 0 },
   stop: false,
   estop: false,
+  axes: [],
+  buttons: [],
 };
 
 function firstPad(): Gamepad | null {
@@ -47,9 +51,11 @@ export function useGamepad(mode: 'dual' | 'single'): PadState {
       const next: PadState = {
         connected: true,
         id: pad.id,
-        drive: padToDrive(pad.axes, modeRef.current),
+        drive: padToDriveMapped(pad.axes, modeRef.current, map),
         stop: buttonPressed(pad.buttons, stopIdx),
         estop: buttonPressed(pad.buttons, estopIdx),
+        axes: [...pad.axes],
+        buttons: pad.buttons.map((b) => b.pressed),
       };
       setState((prev) =>
         prev.connected === next.connected &&
@@ -57,7 +63,9 @@ export function useGamepad(mode: 'dual' | 'single'): PadState {
         prev.drive.x === next.drive.x &&
         prev.drive.y === next.drive.y &&
         prev.stop === next.stop &&
-        prev.estop === next.estop
+        prev.estop === next.estop &&
+        prev.axes.length === next.axes.length &&
+        prev.axes.every((v, i) => v === next.axes[i])
           ? prev
           : next,
       );

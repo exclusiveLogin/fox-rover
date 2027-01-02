@@ -58,13 +58,13 @@ node tools/dod/slice-06.mjs
 node tools/dod/slice-10.mjs
 ```
 
-Слайс 10: `POST /pan {deg,speed}`, 401 без cookie, фейк I2C, скорость меняет время.
+Слайс 10: `POST /pan {x,y,speed}` и старый `{deg}`, 401 без cookie, фейк I2C, скорость меняет время.
 
 ```
 node tools/dod/slice-11.mjs
 ```
 
-Слайс 11: fake CAM, прокси `/cam/photo|led|stream`, JPEG, snapshot.cam.online.
+Слайс 11: fake CAM, прокси `/cam/photo|led|stream`, JPEG, snapshot.cam.online, стоп гасит зрителей и CAM `:81`.
 
 ```
 node tools/dod/slice-08.mjs
@@ -82,7 +82,7 @@ node tools/dod/slice-r08.mjs
 node tools/dod/slice-09.mjs
 ```
 
-Слайс 09: `/settings` save/reload, `/dash`, виджеты OTA.
+Слайс 09: `/settings` save/reload, `/dash`, виджеты на `/devices`.
 
 ```
 node tools/dod/slice-r09.mjs
