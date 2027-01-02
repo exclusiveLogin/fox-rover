@@ -21,4 +21,6 @@
 - IBT-2 отложен, бриф `.factory/briefs/13-ibt2.md`. HITL копится в `.factory/run/hitl.md`.
 - Лидары: 360 по pylidar; TS01 с тумблером; нет датчика/пада — система жива.
 - Слайс 07: `/login` + `/about`, cookie `fox_sid`, trusted кнопка / AP форма, команды без сессии 401. PR #31.
-- R07: только motion/отступы login и ABOUT, без новых функций.
+- R07: только motion/отступы login и ABOUT, без новых функций. PR #32.
+- SSH на Pi открылся через `tools/pi-run.py`.
+- Слайс 10: PAN `{deg,speed}`, фейк без PCA. Live: `/dev/i2c-2`, `0x40` нет.
