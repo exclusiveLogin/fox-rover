@@ -65,8 +65,8 @@ async function waitLog(getLog, re, ms) {
 
 function checkFirmwareTree() {
   const cmake = readFileSync(resolve(root, 'firmware/esp32s3/CMakeLists.txt'), 'utf8');
-  if (!/PROJECT_VER "0\.2\.0"/.test(cmake)) {
-    throw new Error('ожидали PROJECT_VER 0.2.0');
+  if (!/PROJECT_VER "0\.2\.[0-9]+"/.test(cmake)) {
+    throw new Error('ожидали PROJECT_VER 0.2.x');
   }
   const kcfg = readFileSync(resolve(root, 'firmware/esp32s3/main/Kconfig.projbuild'), 'utf8');
   if (!/fox-s3/.test(kcfg)) {
@@ -84,7 +84,7 @@ function checkFirmwareTree() {
   const verPath = resolve(root, 'firmware/dist/esp32s3/VERSION');
   if (existsSync(verPath)) {
     const ver = readFileSync(verPath, 'utf8').trim();
-    if (ver !== '0.2.0') {
+    if (!/^0\.2\./.test(ver)) {
       throw new Error(`dist VERSION=${ver}, сначала bash tools/build-firmware.sh esp32s3`);
     }
   }

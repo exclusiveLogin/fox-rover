@@ -14,6 +14,6 @@ npm start
 
 `--include=dev` обязателен: на хосте глобально `npm omit=dev`, без него `typescript` не ставится.
 
-Слайс 02: UDP `:42002`, лог HELLO/TELEM, discovery `fox-s3`. Команды хода — следующие слайсы.
+Слайс 02–03: UDP, HELLO/TELEM, `POST /drive` сырой left/right.
 
 Конфиг — `.env` (образец `.env.example`). Архитектура — `docs/sdd/hld.md`, ADR 0006.

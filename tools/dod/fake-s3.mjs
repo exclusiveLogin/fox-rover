@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Fake ESP32-S3: шлёт HELLO и TELEM ver=1 на Pi :42002.
- * Для host-DoD слайса 02. Не заменяет живую плату.
+ * Fake ESP32-S3: HELLO/TELEM на Pi :42002, слушает DRIVE на :42001.
+ * Host-DoD слайсов 02–03. Живую плату не заменяет.
  */
 
 import dgram from 'node:dgram';
@@ -21,34 +21,57 @@ function encode(type, seq, payload) {
   return out;
 }
 
+function decode(buf) {
+  if (buf.length < 8 || buf[0] !== magic0 || buf[1] !== magic1 || buf[2] !== 1) return null;
+  const len = buf.readUInt16LE(6);
+  if (8 + len !== buf.length) return null;
+  return { type: buf[3], seq: buf.readUInt16LE(4), payload: buf.subarray(8) };
+}
+
 function hello(seq) {
   const p = Buffer.alloc(8);
   p[0] = 1;
   p[1] = 0;
   p[2] = 2;
-  p[3] = 0;
+  p[3] = 1;
   p[4] = 1;
   p.writeUInt16LE(0x1111, 6);
   return encode(0x82, seq, p);
 }
 
+const state = { left: 0, right: 0, stop: 0 };
+
 function telem(seq) {
   const p = Buffer.alloc(16);
-  p.writeInt16LE(0, 0);
-  p.writeInt16LE(0, 2);
+  p.writeInt16LE(state.left, 0);
+  p.writeInt16LE(state.right, 2);
+  p[4] = state.stop;
+  p[5] = state.left || state.right ? 0x04 : 0;
   p[6] = (-55) & 0xff;
   p.writeUInt16LE(200, 8);
   return encode(0x81, seq, p);
 }
 
-const port = Number.parseInt(process.env.FOX_UDP_TELEM_PORT ?? '42002', 10);
+const telemPort = Number.parseInt(process.env.FOX_UDP_TELEM_PORT ?? '42002', 10);
+const cmdPort = Number.parseInt(process.env.FOX_UDP_CMD_PORT ?? '42001', 10);
 const host = process.env.FOX_FAKE_S3_PI ?? '127.0.0.1';
-const sock = dgram.createSocket('udp4');
+const tx = dgram.createSocket('udp4');
+const rx = dgram.createSocket('udp4');
 let seq = 1;
 
 function send(buf) {
-  sock.send(buf, port, host);
+  tx.send(buf, telemPort, host);
 }
+
+rx.on('message', (msg) => {
+  const fr = decode(msg);
+  if (!fr || fr.type !== 0x01 || fr.payload.length < 6) return;
+  state.left = fr.payload.readInt16LE(0);
+  state.right = fr.payload.readInt16LE(2);
+  state.stop = fr.payload[4] ? 1 : 0;
+});
+
+rx.bind(cmdPort, host);
 
 send(hello(seq++));
 const iv = setInterval(() => {
@@ -62,7 +85,8 @@ const helloIv = setInterval(() => {
 function stop() {
   clearInterval(iv);
   clearInterval(helloIv);
-  sock.close();
+  tx.close();
+  rx.close();
 }
 
 process.on('SIGINT', stop);

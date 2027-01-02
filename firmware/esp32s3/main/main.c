@@ -19,6 +19,7 @@
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 
+#include "drive.h"
 #include "led.h"
 #include "udp_link.h"
 
@@ -356,6 +357,7 @@ void app_main(void)
              running ? running->label : "?", app->idf_ver);
 
     led_init();
+    drive_init();
 
     wifi_start();
     start_http();

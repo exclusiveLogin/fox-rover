@@ -1,6 +1,6 @@
 /**
- * Composition root: конфиг, лог, FSM, HTTP, UDP-телеметрия S3.
- * Команды хода и WS появятся в следующих слайсах.
+ * Composition root: конфиг, лог, FSM, HTTP, UDP к S3.
+ * Слайс 03: сырой POST /drive → DRIVE left/right.
  */
 
 import type { Server } from 'node:http';
@@ -10,6 +10,7 @@ import { emptyS3Link, type S3LinkState } from '../application/telemetry/s3Link.j
 import { loadEnv, type PiConfig } from '../infrastructure/config/loadEnv.js';
 import { resolveS3Host } from '../infrastructure/discovery/s3Lease.js';
 import { createLogger, type Logger } from '../infrastructure/log/logger.js';
+import { createCmdSend, type CmdSend } from '../infrastructure/udp/cmdSend.js';
 import { createTelemListen, type TelemListen } from '../infrastructure/udp/telemListen.js';
 import { createHttpServer } from '../presentation/http/createHttpServer.js';
 
@@ -32,8 +33,14 @@ export function createApp(config: PiConfig = loadEnv()): App {
     link,
     log,
   });
+  const cmd: CmdSend = createCmdSend({ port: config.udpCmdPort, log });
   const server = createHttpServer({
     getHealth: () => getHealth(fsm),
+    getTelem: () => link.telem,
+    applyDrive: (body) => {
+      const ok = cmd.sendDrive(body.left, body.right, body.stop_mode, 1);
+      return ok ? { ok: true } : { ok: false, error: 's3_unresolved' };
+    },
     log,
   });
 
@@ -51,6 +58,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
         leasesPath: process.env.FOX_DHCP_LEASES,
       });
       link.s3Host = s3;
+      cmd.setTarget(s3);
       log.info(s3 ? `s3 host ${s3}` : `s3 host не найден (${config.s3Hostname})`);
 
       await new Promise<void>((resolve, reject) => {
@@ -64,6 +72,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
       });
     },
     stop: async () => {
+      cmd.close();
       await telem.stop();
       await new Promise<void>((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));
