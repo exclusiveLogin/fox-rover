@@ -4,6 +4,15 @@ import { Stick } from '../features/pult/Stick';
 import { previewAxis } from '../features/pult/mixerPreview';
 import { VideoStage } from '../features/video/VideoStage';
 import type { SnapshotView } from '../features/osd/OsdOverlay';
+import { CvPanel } from '../features/cv/CvPanel';
+import {
+  DEFAULT_MOTION,
+  DEFAULT_POI,
+  DEFAULT_SCENE,
+  type MotionParams,
+  type PoiParams,
+  type SceneParams,
+} from '../features/cv/cvTypes';
 
 const SCALE_KEY = 'fox-stick-scale';
 const MODE_KEY = 'fox-stick-mode';
@@ -15,7 +24,7 @@ function loadNum(key: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-/** Пульт F: видео, стики, PAN, jog, стоп. CV-плитки — слайс 12. */
+/** Пульт F: видео, стики, PAN, jog, стоп, CV. */
 export default function Pult() {
   const [snap, setSnap] = useState<SnapshotView | null>(null);
   const [wsOk, setWsOk] = useState(false);
@@ -29,6 +38,14 @@ export default function Pult() {
   const [rx, setRx] = useState(0);
   const [pan, setPan] = useState(90);
   const [panSpeed, setPanSpeed] = useState(400);
+  const [webcam, setWebcam] = useState(false);
+  const [baseOn, setBaseOn] = useState(true);
+  const [desat, setDesat] = useState(false);
+  const [media, setMedia] = useState<HTMLImageElement | HTMLVideoElement | null>(null);
+  const [scene, setScene] = useState<SceneParams>(DEFAULT_SCENE);
+  const [motion, setMotion] = useState<MotionParams>(DEFAULT_MOTION);
+  const [poi, setPoi] = useState<PoiParams>(DEFAULT_POI);
+  const [cvMotion, setCvMotion] = useState('—');
   const drive = useRef({ x: 0, y: 0 });
 
   const xy = useMemo(() => {
@@ -51,9 +68,20 @@ export default function Pult() {
   useEffect(() => {
     void fetch('/api/settings', { credentials: 'include' })
       .then((r) => r.json())
-      .then((body: { settings?: { pan_speed?: number; osd?: boolean } }) => {
+      .then((body: {
+        settings?: {
+          pan_speed?: number;
+          osd?: boolean;
+          scene?: Partial<SceneParams>;
+          motion?: Partial<MotionParams>;
+          poi?: Partial<PoiParams>;
+        };
+      }) => {
         if (body.settings?.pan_speed) setPanSpeed(body.settings.pan_speed);
         if (body.settings?.osd === false) setOsdOn(false);
+        if (body.settings?.scene) setScene({ ...DEFAULT_SCENE, ...body.settings.scene });
+        if (body.settings?.motion) setMotion({ ...DEFAULT_MOTION, ...body.settings.motion });
+        if (body.settings?.poi) setPoi({ ...DEFAULT_POI, ...body.settings.poi });
       })
       .catch(() => undefined);
     const localOsd = localStorage.getItem('fox-osd');
@@ -100,7 +128,31 @@ export default function Pult() {
         {snap?.estop ? ' · ESTOP' : ''}
         {snap?.cam.online ? ' · CAM онлайн' : ' · CAM офлайн'}
       </div>
-      <VideoStage snap={snap} osdOn={osdOn} />
+      <VideoStage
+        snap={snap}
+        osdOn={osdOn}
+        baseOn={baseOn}
+        desat={desat}
+        webcam={webcam}
+        motionOsd={cvMotion}
+        onMedia={setMedia}
+        overlay={
+          <CvPanel
+            media={media}
+            scene={scene}
+            motion={motion}
+            poi={poi}
+            onMotion={(n, p) => setCvMotion(`mot ${n} poi ${p}`)}
+            onBase={setBaseOn}
+            onDesat={setDesat}
+          />
+        }
+      />
+      <div className="pult__row">
+        <label className="pult__check">
+          <input type="checkbox" checked={webcam} onChange={(e) => setWebcam(e.target.checked)} /> вебка
+        </label>
+      </div>
       <div className="pult__row">
         <label className="pult__check">
           <input type="checkbox" checked={osdOn} onChange={(e) => setOsdOn(e.target.checked)} /> OSD

@@ -26,9 +26,29 @@ export const DEFAULT_SETTINGS: DriveSettings = {
   limit: DEFAULT_MIXER.limit,
   pan_speed: PAN_DEFAULT_SPEED,
   osd: true,
-  scene: { canny_low: 40, canny_high: 120, interval_ms: 100 },
-  motion: { thresh: 25, min_area: 80 },
-  poi: { min_frames: 3, radius: 24 },
+  scene: {
+    canny_low: 40,
+    canny_high: 120,
+    hough_thresh: 40,
+    hough_min_len: 30,
+    hough_max_gap: 12,
+    horizon_deg: 18,
+    wall_tol: 16,
+    smooth: 3,
+    interval_ms: 100,
+  },
+  motion: { thresh: 25, min_area: 80, blur: 5, dilate: 2 },
+  poi: {
+    min_frames: 3,
+    radius: 24,
+    hold: 8,
+    noise: 6,
+    min_size: 12,
+    max_size: 180,
+    max_zones: 6,
+    ema_pos: 0.4,
+    ema_size: 0.3,
+  },
 };
 
 function clamp(v: number, lo: number, hi: number): number {

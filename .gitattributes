@@ -1,0 +1,3 @@
+# OpenCV.js несёт WASM внутри текста. CRLF ломает рантайм.
+site/public/opencv.js binary
+site/dist/opencv.js binary

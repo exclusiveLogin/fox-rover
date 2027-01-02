@@ -89,3 +89,9 @@ node tools/dod/slice-r09.mjs
 ```
 
 Слайс R09: dash/settings, скрины до/после.
+
+```
+node tools/dod/slice-12.mjs
+```
+
+Слайс 12: CV ready, плитки Scene/Motion/POI, слайдеры настроек, скрины.
