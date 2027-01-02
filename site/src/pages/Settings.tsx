@@ -126,41 +126,128 @@ export default function Settings() {
 
       <section>
         <h2>Scene</h2>
-        <p className="hero__lead">Каркас слайдеров оживёт в CV.</p>
-        <label>
-          Canny low {draft.scene.canny_low}
-          <input
-            type="range"
-            min={0}
-            max={255}
-            value={draft.scene.canny_low}
-            onChange={(e) => setDraft({ ...draft, scene: { ...draft.scene, canny_low: Number(e.target.value) } })}
-          />
-        </label>
+        {(
+          [
+            ['canny_low', 'Canny low', 0, 255],
+            ['canny_high', 'Canny high', 0, 255],
+            ['hough_thresh', 'Hough порог', 1, 200],
+            ['hough_min_len', 'Hough длина', 1, 200],
+            ['hough_max_gap', 'Hough разрыв', 0, 80],
+            ['horizon_deg', 'угол горизонта', 1, 45],
+            ['wall_tol', 'допуск стен', 1, 45],
+            ['smooth', 'сглаживание', 1, 15],
+            ['interval_ms', 'интервал мс', 40, 500],
+          ] as const
+        ).map(([key, label, min, max]) => (
+          <label key={key}>
+            {label} {draft.scene[key] ?? 0}
+            <input
+              type="range"
+              min={min}
+              max={max}
+              value={draft.scene[key] ?? 0}
+              onChange={(e) => setDraft({ ...draft, scene: { ...draft.scene, [key]: Number(e.target.value) } })}
+            />
+          </label>
+        ))}
       </section>
       <section>
         <h2>Motion</h2>
-        <label>
-          порог {draft.motion.thresh}
-          <input
-            type="range"
-            min={0}
-            max={255}
-            value={draft.motion.thresh}
-            onChange={(e) => setDraft({ ...draft, motion: { ...draft.motion, thresh: Number(e.target.value) } })}
-          />
-        </label>
+        {(
+          [
+            ['thresh', 'порог', 1, 255],
+            ['min_area', 'мин. область', 1, 2000],
+            ['blur', 'blur', 1, 15],
+            ['dilate', 'dilate', 0, 8],
+          ] as const
+        ).map(([key, label, min, max]) => (
+          <label key={key}>
+            {label} {draft.motion[key] ?? 0}
+            <input
+              type="range"
+              min={min}
+              max={max}
+              value={draft.motion[key] ?? 0}
+              onChange={(e) => setDraft({ ...draft, motion: { ...draft.motion, [key]: Number(e.target.value) } })}
+            />
+          </label>
+        ))}
       </section>
       <section>
         <h2>POI</h2>
+        {(
+          [
+            ['min_frames', 'мин. кадров', 1, 20],
+            ['radius', 'радиус', 4, 80],
+            ['hold', 'удержание', 1, 30],
+            ['noise', 'шум', 0, 40],
+            ['min_size', 'мин. размер', 1, 80],
+            ['max_size', 'макс. размер', 20, 400],
+            ['max_zones', 'макс. зон', 1, 12],
+          ] as const
+        ).map(([key, label, min, max]) => (
+          <label key={key}>
+            {label} {draft.poi[key] ?? 0}
+            <input
+              type="range"
+              min={min}
+              max={max}
+              value={draft.poi[key] ?? 0}
+              onChange={(e) => setDraft({ ...draft, poi: { ...draft.poi, [key]: Number(e.target.value) } })}
+            />
+          </label>
+        ))}
         <label>
-          мин. кадров {draft.poi.min_frames}
+          EMA поз {draft.poi.ema_pos ?? 0.4}
           <input
             type="range"
-            min={1}
-            max={20}
-            value={draft.poi.min_frames}
-            onChange={(e) => setDraft({ ...draft, poi: { ...draft.poi, min_frames: Number(e.target.value) } })}
+            min={5}
+            max={95}
+            value={Math.round((draft.poi.ema_pos ?? 0.4) * 100)}
+            onChange={(e) => setDraft({ ...draft, poi: { ...draft.poi, ema_pos: Number(e.target.value) / 100 } })}
+          />
+        </label>
+        <label>
+          EMA разм {draft.poi.ema_size ?? 0.3}
+          <input
+            type="range"
+            min={5}
+            max={95}
+            value={Math.round((draft.poi.ema_size ?? 0.3) * 100)}
+            onChange={(e) => setDraft({ ...draft, poi: { ...draft.poi, ema_size: Number(e.target.value) / 100 } })}
+          />
+        </label>
+        <label>
+          цвет горизонта
+          <input
+            type="color"
+            defaultValue="#ffb347"
+            onChange={(e) => {
+              const cur = JSON.parse(localStorage.getItem('fox-cv-colors') ?? '{}') as Record<string, string>;
+              localStorage.setItem('fox-cv-colors', JSON.stringify({ ...cur, horizon: e.target.value }));
+            }}
+          />
+        </label>
+        <label>
+          цвет сетки
+          <input
+            type="color"
+            defaultValue="#7ec8ff"
+            onChange={(e) => {
+              const cur = JSON.parse(localStorage.getItem('fox-cv-colors') ?? '{}') as Record<string, string>;
+              localStorage.setItem('fox-cv-colors', JSON.stringify({ ...cur, grid: e.target.value }));
+            }}
+          />
+        </label>
+        <label>
+          цвет стен
+          <input
+            type="color"
+            defaultValue="#9dffb0"
+            onChange={(e) => {
+              const cur = JSON.parse(localStorage.getItem('fox-cv-colors') ?? '{}') as Record<string, string>;
+              localStorage.setItem('fox-cv-colors', JSON.stringify({ ...cur, walls: e.target.value }));
+            }}
           />
         </label>
       </section>

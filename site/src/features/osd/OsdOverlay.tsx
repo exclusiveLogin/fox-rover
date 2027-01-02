@@ -43,7 +43,15 @@ function heapClass(kb: number | null): string {
   return kb < 40 ? 'osd__bad' : '';
 }
 
-export function OsdOverlay({ snap, on }: { snap: SnapshotView | null; on: boolean }) {
+export function OsdOverlay({
+  snap,
+  on,
+  motion,
+}: {
+  snap: SnapshotView | null;
+  on: boolean;
+  motion?: string;
+}) {
   if (!on) return null;
   const s3 = snap?.s3;
   const cam = snap?.cam;
@@ -68,6 +76,7 @@ export function OsdOverlay({ snap, on }: { snap: SnapshotView | null; on: boolea
           L {dash(snap?.drive.left)} R {dash(snap?.drive.right)}
         </div>
         <div>MOT {dash(mot)}%</div>
+        <div>CV {motion ?? '—'}</div>
         <div>PAN {dash(snap?.pan.deg)}°</div>
       </div>
       <div className="osd__c osd__br">

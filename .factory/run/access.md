@@ -15,7 +15,7 @@
 | HTTP LAN | `http://192.168.31.148:8080` | жив, `/api/devices` отвечает |
 | HTTP Tailscale | `http://100.96.82.65:8080` | жив |
 | SSH | `fox@192.168.31.148` | через `tools/pi-run.py` (paramiko) |
-| Сервис `robot/pi` `:8100` | — | на Pi не слушает |
+| Сервис `robot/pi` `:8100` | LAN | health ok после выкладки main |
 | nginx `/health` | `:8080/health` | HTML лендинга, не health сервиса |
 
 Выкладка без SSH: пользователь делает `git pull` в `~/fox-rover` и поднимает `robot/pi`. Команды — в отчёте слайса.
@@ -24,8 +24,8 @@
 
 | id | hostname сейчас | IP | версия | online |
 |---|---|---|---|---|
-| rover (S3) | лиз смотреть на Pi | `10.42.0.24` | 0.2.4 live / 0.2.4 dist | да |
-| cam | `fox-cam` | `10.42.0.167` | 0.1.1 live / 0.2.0 в этом слайсе | да |
+| rover (S3) | `fox-s3` | `10.42.0.24` | 0.2.4 live / 0.2.4 dist | да |
+| cam | `fox-cam` | `10.42.0.167` | 0.2.1 live / 0.2.1 dist | да |
 
 MAC S3: `1c:db:d4:74:7d:38`. Discovery по MAC переживает смену hostname; реестр всё равно переводим на `fox-s3`.
 
