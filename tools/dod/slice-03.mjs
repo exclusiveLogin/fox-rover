@@ -68,7 +68,7 @@ function checkTree() {
   const cmake = readFileSync(resolve(root, 'firmware/esp32s3/CMakeLists.txt'), 'utf8');
   if (!/PROJECT_VER "0\.2\.[1-9]"/.test(cmake)) throw new Error('ожидали 0.2.x ≥ 0.2.1');
   const drive = readFileSync(resolve(root, 'firmware/esp32s3/main/drive.c'), 'utf8');
-  for (const pin of ['PIN_PWM_L 1', 'PIN_PWM_R 2', 'PIN_DIR_FL 4', 'PIN_DIR_RL 7']) {
+  for (const pin of ['PIN_EN_L 1', 'PIN_EN_R 2', 'PIN_PWM_FL 4', 'PIN_PWM_RL 7']) {
     if (!drive.includes(pin)) throw new Error(`нет ${pin}`);
   }
   const ver = readFileSync(resolve(root, 'firmware/dist/esp32s3/VERSION'), 'utf8').trim();

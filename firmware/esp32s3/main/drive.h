@@ -6,7 +6,7 @@
 extern "C" {
 #endif
 
-/** GPIO L298N + три режима моста. Канон: docs/hardware/README.md, ADR 0008. */
+/** GPIO 1/2 EN + 4–7 PWM, три режима моста. Канон: docs/hardware/README.md, ADR 0008. */
 void drive_init(void);
 
 /** left/right −1000…+1000; на нуле действует stop_mode: 0 выбег, 1 ручник. */

@@ -21,14 +21,14 @@ node tools/dod/slice-02.mjs
 node tools/dod/slice-03.mjs
 ```
 
-Слайс 03: `POST /drive`, fake S3 отражает left/right и ручник. Dist `0.2.1`.
+Слайс 03: `POST /drive`, fake S3 отражает left/right и ручник. Dist `0.2.x` ≥ `0.2.1`.
 Порты: HTTP `18103`, telem `18203`, cmd `18303`.
 
 ```
 node tools/dod/slice-04.mjs
 ```
 
-Слайс 04: keepalive, обрыв `/link`, нули ≤800 мс, ручник ≤2300 мс при выбеге. Dist `0.2.2`.
+Слайс 04: keepalive, обрыв `/link`, нули ≤800 мс, ручник ≤2300 мс при выбеге. Dist `0.2.x` ≥ `0.2.2`.
 
 ```
 node tools/dod/slice-05.mjs
