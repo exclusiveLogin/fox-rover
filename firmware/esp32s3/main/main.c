@@ -298,6 +298,25 @@ static httpd_handle_t start_http(void)
 #define PI_PROBE_URL "http://10.42.0.1:8080/firmware/VERSION"
 #define PI_PROBE_PERIOD_MS 30000
 #define PI_PROBE_RETRY_MS 5000
+#define PI_PROBE_FAIL_RECONNECT 6 /* ~30 с глухих проб → переподключить STA */
+#define WIFI_RECONNECT_REBOOT 10  /* 10 реконнектов без успеха → ребут */
+#define WIFI_RECOVER_WAIT_MS 15000
+
+static int s_probe_fails = 0;
+static int s_wifi_recovers = 0;
+
+/* STA иногда остаётся associated, но unicast от Pi уже не принимает. */
+static void wifi_recover(void)
+{
+    xEventGroupClearBits(s_wifi_events, WIFI_CONNECTED_BIT);
+    led_set_wifi(false);
+    ESP_LOGW(TAG, "wifi: recover reconnect %d/%d", s_wifi_recovers, WIFI_RECONNECT_REBOOT);
+    if (esp_wifi_disconnect() != ESP_OK) {
+        esp_wifi_connect();
+    }
+    xEventGroupWaitBits(s_wifi_events, WIFI_CONNECTED_BIT, pdFALSE, pdTRUE,
+                        pdMS_TO_TICKS(WIFI_RECOVER_WAIT_MS));
+}
 
 /* Проба бека Pi: сначала ждём IP, далее 30 с в норме и 5 с при ошибке. */
 static void pi_probe_task(void *arg)
@@ -325,6 +344,25 @@ static void pi_probe_task(void *arg)
         if (ok != prev) {
             ESP_LOGI(TAG, "pi probe: %s (status %d)", ok ? "ok" : "fail", status);
             prev = ok;
+        }
+
+        if (ok) {
+            s_probe_fails = 0;
+            s_wifi_recovers = 0;
+        } else if (!s_ota_active) {
+            s_probe_fails++;
+            ESP_LOGW(TAG, "pi probe fail %d/%d recover=%d",
+                     s_probe_fails, PI_PROBE_FAIL_RECONNECT, s_wifi_recovers);
+            if (s_probe_fails >= PI_PROBE_FAIL_RECONNECT) {
+                s_probe_fails = 0;
+                s_wifi_recovers++;
+                if (s_wifi_recovers >= WIFI_RECONNECT_REBOOT) {
+                    ESP_LOGE(TAG, "wifi: %d recovers failed, reboot", s_wifi_recovers);
+                    vTaskDelay(pdMS_TO_TICKS(200));
+                    esp_restart();
+                }
+                wifi_recover();
+            }
         }
 
         vTaskDelay(pdMS_TO_TICKS(ok ? PI_PROBE_PERIOD_MS : PI_PROBE_RETRY_MS));
