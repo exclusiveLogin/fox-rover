@@ -8,6 +8,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loginLocal } from './login-local.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const pi = resolve(root, 'robot/pi');
@@ -75,10 +76,12 @@ function checkTree() {
   if (!/^0\.2\.[1-9]/.test(ver)) throw new Error(`dist VERSION=${ver}`);
 }
 
+let cookie = '';
+
 async function postDrive(body) {
   const res = await fetch(`http://${host}:${httpPort}/drive`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', cookie },
     body: JSON.stringify(body),
   });
   const json = await res.json();
@@ -114,6 +117,7 @@ async function main() {
   let fake;
   try {
     await waitHealth(`http://${host}:${httpPort}/health`, 8000);
+    cookie = await loginLocal(`http://${host}:${httpPort}`);
     fake = spawn(process.execPath, [resolve(root, 'tools/dod/fake-s3.mjs')], {
       cwd: root,
       env: {

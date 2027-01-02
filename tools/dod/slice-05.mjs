@@ -7,6 +7,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loginLocal } from './login-local.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const pi = resolve(root, 'robot/pi');
@@ -57,10 +58,12 @@ async function waitTelem(pred, ms) {
   throw new Error(`telem: ${JSON.stringify(last)}`);
 }
 
+let cookie = '';
+
 async function post(path, body) {
   const res = await fetch(`http://${host}:${httpPort}${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', cookie },
     body: body ? JSON.stringify(body) : '{}',
   });
   return { status: res.status, json: await res.json() };
@@ -94,6 +97,7 @@ async function main() {
   let fake;
   try {
     await waitHealth();
+    cookie = await loginLocal(`http://${host}:${httpPort}`);
     fake = spawn(process.execPath, [resolve(root, 'tools/dod/fake-s3.mjs')], {
       cwd: root,
       env: {
