@@ -5,6 +5,7 @@ import { previewAxis } from '../features/pult/mixerPreview';
 import { VideoStage } from '../features/video/VideoStage';
 import type { SnapshotView } from '../features/osd/OsdOverlay';
 import { CvPanel } from '../features/cv/CvPanel';
+import { useGamepad } from '../features/gamepad/useGamepad';
 import {
   DEFAULT_MOTION,
   DEFAULT_POI,
@@ -47,11 +48,14 @@ export default function Pult() {
   const [poi, setPoi] = useState<PoiParams>(DEFAULT_POI);
   const [cvMotion, setCvMotion] = useState('—');
   const drive = useRef({ x: 0, y: 0 });
+  const pad = useGamepad(mode);
+  const padBtn = useRef({ stop: false, estop: false });
 
   const xy = useMemo(() => {
+    if (pad.connected) return pad.drive;
     if (mode === 'single') return { x: lx, y: ly };
     return { x: rx, y: ly };
-  }, [mode, lx, ly, rx]);
+  }, [mode, lx, ly, rx, pad.connected, pad.drive]);
 
   useEffect(() => {
     drive.current = xy;
@@ -117,6 +121,19 @@ export default function Pult() {
     return () => window.clearInterval(t);
   }, [xy.x, xy.y]);
 
+  useEffect(() => {
+    if (pad.stop && !padBtn.current.stop) {
+      setLx(0);
+      setLy(0);
+      setRx(0);
+      void apiPost('/stop').catch(() => undefined);
+    }
+    if (pad.estop && !padBtn.current.estop) {
+      void apiPost('/estop').catch(() => undefined);
+    }
+    padBtn.current = { stop: pad.stop, estop: pad.estop };
+  }, [pad.stop, pad.estop]);
+
   const yPrev = previewAxis(xy.y);
   const xPrev = previewAxis(xy.x);
   const link = wsOk ? (snap?.s3.online ? 'S3 на связи' : 'WS есть, S3 молчит') : 'Подключение…';
@@ -127,6 +144,7 @@ export default function Pult() {
         {link}
         {snap?.estop ? ' · ESTOP' : ''}
         {snap?.cam.online ? ' · CAM онлайн' : ' · CAM офлайн'}
+        {pad.connected ? ' · пад' : ''}
       </div>
       <VideoStage
         snap={snap}

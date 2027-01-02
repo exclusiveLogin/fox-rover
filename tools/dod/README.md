@@ -107,3 +107,9 @@ node tools/dod/slice-14.mjs
 ```
 
 Слайс 14: фейк лидаров, скан на `/dash`, тумблер TS01.
+
+```
+node tools/dod/slice-15.mjs
+```
+
+Слайс 15: unit осей Gamepad, пульт без пада, эмуляция HID.

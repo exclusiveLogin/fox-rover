@@ -36,4 +36,5 @@
 - R09 влит PR #39. CAM 0.2.1 boot без отката OTA, PR #40. Live CAM photo/led/stream ок.
 - Слайс 12: OpenCV.js локально, compositor, плитки C1–C15. Host DoD зелёный. PR #41.
 - R12: только motion/отступы CV overlay и плиток. PR #42.
-- Слайс 14: LDS01/pylidar, TS01 тумблер, фейк на хосте, нет порта не валит Pi.
+- Слайс 14: LDS01/pylidar, TS01 тумблер, фейк на хосте, нет порта не валит Pi. PR #43.
+- Слайс 15: Gamepad API, нет пада пульт жив.
