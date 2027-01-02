@@ -71,3 +71,9 @@ node tools/dod/slice-08.mjs
 ```
 
 Слайс 08: preview `/pult`, fake CAM/devices, Playwright органы и чип OTA.
+
+```
+node tools/dod/slice-r08.mjs
+```
+
+Слайс R08: тот же пульт, скрины до/после в `.factory/goals/R08/screens/`.

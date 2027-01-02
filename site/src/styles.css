@@ -914,7 +914,10 @@ main {
   .page--about .stack,
   .page--about .about-author,
   .page--about .stats,
-  .login-error {
+  .login-error,
+  .page--work .pult > *,
+  .ota-chip__drop,
+  .video__overlay {
     animation: none !important;
   }
 }
@@ -1127,4 +1130,53 @@ main {
   .topbar {
     flex-wrap: wrap;
   }
+}
+
+/* ── пульт R: плавность, органы те же ─────────────────── */
+
+.page--work .pult > * {
+  animation: rise-in 0.5s var(--ease) both;
+}
+
+.page--work .pult > *:nth-child(2) { animation-delay: 0.04s; }
+.page--work .pult > *:nth-child(3) { animation-delay: 0.08s; }
+.page--work .pult > *:nth-child(4) { animation-delay: 0.12s; }
+.page--work .pult > *:nth-child(5) { animation-delay: 0.16s; }
+.page--work .pult > *:nth-child(6) { animation-delay: 0.2s; }
+
+.stick__knob {
+  transition: left 0.08s var(--ease), top 0.08s var(--ease), transform 0.18s var(--ease);
+}
+
+.stick:hover .stick__knob,
+.stick:focus-within .stick__knob {
+  transform: scale(1.08);
+}
+
+.pult .btn,
+.video__bar .btn {
+  transition: transform 0.28s var(--ease), border-color 0.28s var(--ease), filter 0.28s var(--ease);
+}
+
+.video__stage {
+  transition: box-shadow 0.35s var(--ease);
+}
+
+.video__overlay {
+  animation: rise-in 0.28s var(--ease) both;
+}
+
+.ota-chip__drop {
+  animation: rise-in 0.28s var(--ease) both;
+}
+
+.ota-chip__btn:focus-visible,
+.stick:focus-visible,
+.pult input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.pult {
+  gap: 16px;
 }
