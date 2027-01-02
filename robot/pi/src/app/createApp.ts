@@ -48,12 +48,22 @@ export function createApp(config: PiConfig = loadEnv()): App {
   const fsm = new RoverFsm(log);
   const link = emptyS3Link();
   const startedAt = Date.now();
+  const cmd: CmdSend = createCmdSend({ port: config.udpCmdPort, log });
+  let cmdHost: string | null = null;
+  /** Лизы AP у fox часто закрыты (каталог 700). TELEM всё равно даёт IP S3. */
+  const bindS3Host = (ip: string | null): void => {
+    if (!ip || ip === cmdHost) return;
+    cmdHost = ip;
+    link.s3Host = ip;
+    cmd.setTarget(ip);
+    log.info(`s3 cmd ${ip}`);
+  };
   const telem: TelemListen = createTelemListen({
     port: config.udpTelemPort,
     link,
     log,
+    onHost: bindS3Host,
   });
-  const cmd: CmdSend = createCmdSend({ port: config.udpCmdPort, log });
   let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   let wsTimer: ReturnType<typeof setInterval> | null = null;
   let hub: WsHub | null = null;
@@ -185,8 +195,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
         cmdHost: config.s3CmdHost,
         leasesPath: process.env.FOX_DHCP_LEASES,
       });
-      link.s3Host = s3;
-      cmd.setTarget(s3);
+      bindS3Host(s3);
       log.info(s3 ? `s3 host ${s3}` : `s3 host не найден (${config.s3Hostname})`);
 
       camHost = resolveS3Host({
