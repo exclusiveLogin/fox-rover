@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdbool.h>
 #include <string.h>
 
 #include "esp_app_desc.h"
@@ -16,6 +17,7 @@
 #include "lwip/sockets.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
+#include "camera.h"
 
 #define TAG "fox_cam"
 
@@ -42,6 +44,8 @@ typedef enum {
 static volatile led_mode_t s_led_mode = LED_ERROR;
 static volatile uint32_t s_led_activity_until = 0;
 static volatile uint32_t s_led_udp_until = 0;
+static volatile int s_client_on = 0;
+static volatile int s_flash_on = 0;
 
 static uint32_t now_ms(void)
 {
@@ -59,7 +63,10 @@ static void led_task(void *arg)
         uint32_t phase = t % 2000;
         bool want = false;
 
-        if (t < s_led_udp_until) {
+        if (s_client_on) {
+            /* клиент есть: GPIO только фонарик с пульта */
+            want = s_flash_on ? true : false;
+        } else if (t < s_led_udp_until) {
             want = ((t % 150) < 70);
         } else if (t < s_led_activity_until) {
             uint32_t k = t % 300;
@@ -325,22 +332,112 @@ static esp_err_t ota_handler(httpd_req_t *req)
     return httpd_resp_sendstr(req, buf);
 }
 
+static bool parse_on_flag(const char *body, int *on)
+{
+    if (strstr(body, "\"on\":true") || strstr(body, "\"on\": true")) {
+        *on = 1;
+        return true;
+    }
+    if (strstr(body, "\"on\":false") || strstr(body, "\"on\": false")) {
+        *on = 0;
+        return true;
+    }
+    return false;
+}
+
+static esp_err_t led_get_handler(httpd_req_t *req)
+{
+    char buf[32];
+    snprintf(buf, sizeof(buf), "{\"on\":%s}\n", s_flash_on ? "true" : "false");
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, buf);
+}
+
+static esp_err_t led_post_handler(httpd_req_t *req)
+{
+    char body[64] = {0};
+    int len = httpd_req_recv(req, body, sizeof(body) - 1);
+    int on = 0;
+    if (len <= 0 || !parse_on_flag(body, &on)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "need {\"on\":bool}");
+        return ESP_FAIL;
+    }
+    s_flash_on = on;
+    if (s_client_on) {
+        gpio_set_level(LED_GPIO, s_flash_on ? 1 : 0);
+    }
+    return led_get_handler(req);
+}
+
+static esp_err_t led_toggle_handler(httpd_req_t *req)
+{
+    s_flash_on = s_flash_on ? 0 : 1;
+    if (s_client_on) {
+        gpio_set_level(LED_GPIO, s_flash_on ? 1 : 0);
+    }
+    return led_get_handler(req);
+}
+
+static esp_err_t client_handler(httpd_req_t *req)
+{
+    char body[64] = {0};
+    int len = httpd_req_recv(req, body, sizeof(body) - 1);
+    int on = 0;
+    if (len <= 0 || !parse_on_flag(body, &on)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "need {\"on\":bool}");
+        return ESP_FAIL;
+    }
+    s_client_on = on;
+    if (on) {
+        s_flash_on = 0;
+        gpio_set_level(LED_GPIO, 0);
+    }
+    httpd_resp_set_type(req, "application/json");
+    char buf[48];
+    snprintf(buf, sizeof(buf), "{\"ok\":true,\"on\":%s}\n", on ? "true" : "false");
+    return httpd_resp_sendstr(req, buf);
+}
+
 static httpd_handle_t start_http(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.lru_purge_enable = true;
+    cfg.max_uri_handlers = 12;
     httpd_handle_t srv = NULL;
     ESP_ERROR_CHECK(httpd_start(&srv, &cfg));
 
     httpd_uri_t version = {.uri = "/api/version", .method = HTTP_GET, .handler = version_handler};
     httpd_uri_t ota = {.uri = "/api/ota", .method = HTTP_POST, .handler = ota_handler};
     httpd_uri_t ota_status = {.uri = "/api/ota/status", .method = HTTP_GET, .handler = ota_status_handler};
+    httpd_uri_t photo = {.uri = "/photo", .method = HTTP_GET, .handler = cam_photo_handler};
+    httpd_uri_t led_get = {.uri = "/led", .method = HTTP_GET, .handler = led_get_handler};
+    httpd_uri_t led_post = {.uri = "/led", .method = HTTP_POST, .handler = led_post_handler};
+    httpd_uri_t led_toggle = {.uri = "/led/toggle", .method = HTTP_POST, .handler = led_toggle_handler};
+    httpd_uri_t client = {.uri = "/api/client", .method = HTTP_POST, .handler = client_handler};
     ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &version));
     ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &ota));
     ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &ota_status));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &photo));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &led_get));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &led_post));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &led_toggle));
+    ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &client));
 
-    ESP_LOGI(TAG, "http: :80  GET /api/version  POST /api/ota  GET /api/ota/status");
+    ESP_LOGI(TAG, "http: :80 version/ota/photo/led/client");
     return srv;
+}
+
+static void start_stream(void)
+{
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.server_port = 81;
+    cfg.ctrl_port = 32769;
+    cfg.lru_purge_enable = true;
+    httpd_handle_t srv = NULL;
+    ESP_ERROR_CHECK(httpd_start(&srv, &cfg));
+    httpd_uri_t stream = {.uri = "/", .method = HTTP_GET, .handler = cam_stream_handler};
+    ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &stream));
+    ESP_LOGI(TAG, "http: :81 MJPEG /");
 }
 
 /* ── индикация и проба Pi ──────────────────────────────────────────── */
@@ -432,8 +529,10 @@ void app_main(void)
              running ? running->label : "?", app->idf_ver);
 
     led_init();
+    fox_cam_init();
     wifi_start();
     start_http();
+    start_stream();
     xTaskCreate(pi_probe_task, "pi_probe", 4096, NULL, 4, NULL);
     xTaskCreate(udp_task, "udp", 4096, NULL, 4, NULL);
 
