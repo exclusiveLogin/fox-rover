@@ -234,7 +234,7 @@ export function VideoStage({
         ) : null}
         {error ? <div className="video__overlay video__overlay--err">{error}</div> : null}
         {overlay}
-        <OsdOverlay snap={snap} on={osdOn} motion={motionOsd} />
+        <OsdOverlay snap={snap} on={osdOn} motion={motionOsd} mini={compact} />
         {sticks}
       </div>
       {sticksBelow ? <div className="pult__sticks-below">{sticksBelow}</div> : null}

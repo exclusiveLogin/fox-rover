@@ -1442,13 +1442,77 @@ main {
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 8px 10px 18px;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.62), transparent);
+  align-items: flex-start;
+  gap: 6px 8px;
+  padding: 8px 10px 16px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent);
 }
+
+.osd__group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(3px);
+}
+
+.osd__group--down {
+  border-color: rgba(255, 138, 138, 0.45);
+}
+
+.osd__title {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.osd__cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.osd__k {
+  font-style: normal;
+  font-size: 10px;
+  opacity: 0.62;
+}
+
+.osd__v {
+  font-weight: 600;
+}
+
+.osd__v--none {
+  font-weight: 400;
+  opacity: 0.4;
+}
+
+.osd--mini .osd__cell--minor {
+  display: none;
+}
+
 .osd__ok { color: #8dff9a; }
 .osd__mid { color: #ffd27a; }
 .osd__bad { color: #ff8a8a; }
+
+@media (max-width: 720px) {
+  .osd--bar {
+    gap: 4px 6px;
+    padding: 6px 8px 12px;
+    font-size: 11px;
+  }
+
+  .osd__group {
+    gap: 2px 6px;
+    padding: 2px 6px;
+  }
+}
 
 .ota-chip {
   position: relative;

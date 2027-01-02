@@ -1,4 +1,5 @@
 /** OSD поверх видео. Пустые поля платы — тире, без выдумки. */
+import type { ReactNode } from 'react';
 
 export type SnapshotView = {
   state: string;
@@ -58,42 +59,75 @@ function heapClass(kb: number | null): string {
   return kb < 40 ? 'osd__bad' : '';
 }
 
+/** Короткая подпись: <i> — имя, <b> — значение, тире без цвета. */
+function Cell({ k, v, cls = '', minor = false }: { k: string; v: string; cls?: string; minor?: boolean }) {
+  return (
+    <span className={`osd__cell${minor ? ' osd__cell--minor' : ''}`}>
+      <i className="osd__k">{k}</i>
+      <b className={v === '—' ? 'osd__v osd__v--none' : `osd__v ${cls}`}>{v}</b>
+    </span>
+  );
+}
+
+function Group({ title, tone, children }: { title: string; tone?: string; children: ReactNode }) {
+  return (
+    <div className={`osd__group${tone ? ` osd__group--${tone}` : ''}`}>
+      <span className="osd__title">{title}</span>
+      {children}
+    </div>
+  );
+}
+
 export function OsdOverlay({
   snap,
   on,
   motion,
+  mini = false,
 }: {
   snap: SnapshotView | null;
   on: boolean;
   motion?: string;
+  /** Уменьшенная сцена: второстепенные поля скрываются (CSS). */
+  mini?: boolean;
 }) {
   if (!on) return null;
   const s3 = snap?.s3;
   const cam = snap?.cam;
   const mot = snap ? Math.round((Math.abs(snap.drive.left) + Math.abs(snap.drive.right)) / 20) : null;
+  const panX = snap?.pan.x ?? snap?.pan.deg;
+  const led = cam?.led === null || cam?.led === undefined ? '—' : cam.led ? 'ON' : 'OFF';
+
   return (
-    <div className="osd osd--bar" aria-hidden={!on}>
-      <span className={rssiClass(s3?.rssi ?? null)}>S3 RSSI {dash(s3?.rssi)}</span>
-      <span>S3 {dash(s3?.ip)}</span>
-      <span>CAM {dash(cam?.ip)}</span>
-      <span className={rssiClass(cam?.rssi ?? null)}>CAM RSSI {dash(cam?.rssi)}</span>
-      <span>S3 up {dash(s3?.uptime_s)}</span>
-      <span>Pi up {dash(snap?.pi_uptime_s)}</span>
-      <span className={heapClass(s3?.heap_kb ?? null)}>S3 heap {dash(s3?.heap_kb)}</span>
-      <span>Pi heap {dash(snap?.pi_heap_kb)}</span>
-      <span>PSRAM {dash(cam?.psram_mb)}</span>
-      <span>
-        L {dash(snap?.drive.left)} R {dash(snap?.drive.right)}
-      </span>
-      <span>MOT {dash(mot)}%</span>
-      <span>CV {motion ?? '—'}</span>
-      <span>
-        PAN {dash(snap?.pan.x ?? snap?.pan.deg)}°/{dash(snap?.pan.y)}°
-      </span>
-      <span>LED {cam?.led === null || cam?.led === undefined ? '—' : cam.led ? 'ON' : 'OFF'}</span>
-      <span>stream {dash(cam?.stream_clients)}</span>
-      <span>{snap?.state ?? '—'}</span>
-      <span>fw {dash(s3?.fw)}</span>
+    <div className={`osd osd--bar${mini ? ' osd--mini' : ''}`} aria-hidden={!on}>
+      <Group title="S3" tone={s3?.online ? undefined : 'down'}>
+        <Cell k="rssi" v={dash(s3?.rssi)} cls={rssiClass(s3?.rssi ?? null)} />
+        <Cell k="heap" v={s3?.heap_kb === null || s3?.heap_kb === undefined ? '—' : `${s3.heap_kb}k`} cls={heapClass(s3?.heap_kb ?? null)} />
+        <Cell k="up" v={dash(s3?.uptime_s)} minor />
+        <Cell k="fw" v={dash(s3?.fw)} minor />
+        <Cell k="ip" v={dash(s3?.ip)} minor />
+      </Group>
+
+      <Group title="CAM" tone={cam?.online ? undefined : 'down'}>
+        <Cell k="rssi" v={dash(cam?.rssi)} cls={rssiClass(cam?.rssi ?? null)} />
+        <Cell minor k="psram" v={cam?.psram_mb === null || cam?.psram_mb === undefined ? '—' : `${cam.psram_mb}M`} />
+        <Cell k="led" v={led} />
+        <Cell minor k="stream" v={dash(cam?.stream_clients)} />
+        <Cell k="ip" v={dash(cam?.ip)} minor />
+      </Group>
+
+      <Group title="Pi">
+        <Cell k="heap" v={snap?.pi_heap_kb === null || snap?.pi_heap_kb === undefined ? '—' : `${snap.pi_heap_kb}k`} />
+        <Cell k="up" v={dash(snap?.pi_uptime_s)} minor />
+        <Cell k="state" v={snap?.state ?? '—'} minor />
+      </Group>
+
+      <Group title="drive">
+        <Cell k="L" v={dash(snap?.drive.left)} />
+        <Cell k="R" v={dash(snap?.drive.right)} />
+        <Cell k="mot" v={mot === null ? '—' : `${mot}%`} />
+        <Cell k="pan" v={snap ? `${dash(panX)}°/${dash(snap.pan.y)}°` : '—'} />
+        <Cell k="cv" v={motion ?? '—'} minor />
+      </Group>
     </div>
   );
 }
