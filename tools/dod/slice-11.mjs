@@ -91,15 +91,52 @@ async function main() {
     const ledBody = await ledOn.json();
     if (!ledBody.on) throw new Error(`led ${JSON.stringify(ledBody)}`);
 
-    const stream = await fetch(`http://${host}:${httpPort}/cam/stream`, { headers: { cookie } });
+    const ac1 = new AbortController();
+    const ac2 = new AbortController();
+    const stream = await fetch(`http://${host}:${httpPort}/cam/stream`, {
+      headers: { cookie },
+      signal: ac1.signal,
+    });
     if (stream.status !== 200) throw new Error(`stream ${stream.status}`);
     const reader = stream.body.getReader();
     const chunk = await reader.read();
-    await reader.cancel();
     const text = Buffer.from(chunk.value ?? []).toString('latin1');
     if (!text.includes('image/jpeg') && !(chunk.value?.[0] === 0xff)) {
       throw new Error('stream без JPEG');
     }
+
+    const stream2 = await fetch(`http://${host}:${httpPort}/cam/stream`, {
+      headers: { cookie },
+      signal: ac2.signal,
+    });
+    if (stream2.status !== 200) throw new Error(`stream2 ${stream2.status}`);
+    const reader2 = stream2.body.getReader();
+    await reader2.read();
+
+    const during = await (await fetch(`http://${host}:${httpPort}/snapshot`)).json();
+    if (during?.cam?.stream_clients !== 2) {
+      throw new Error(`stream_clients во время двух зрителей: ${during?.cam?.stream_clients}`);
+    }
+    const camDuring = await (await fetch('http://127.0.0.1:18080/debug/streams')).json();
+    if (camDuring?.n !== 1) throw new Error(`CAM :81 клиентов ${camDuring?.n}, ждали 1`);
+
+    ac1.abort();
+    ac2.abort();
+    await reader.cancel().catch(() => undefined);
+    await reader2.cancel().catch(() => undefined);
+
+    let stopped = null;
+    for (let i = 0; i < 30; i++) {
+      stopped = await (await fetch(`http://${host}:${httpPort}/snapshot`)).json();
+      const camStopped = await (await fetch('http://127.0.0.1:18080/debug/streams')).json();
+      if (stopped?.cam?.stream_clients === 0 && camStopped?.n === 0) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const camStopped = await (await fetch('http://127.0.0.1:18080/debug/streams')).json();
+    if (stopped?.cam?.stream_clients !== 0) {
+      throw new Error(`стоп не снял stream_clients: ${stopped?.cam?.stream_clients}`);
+    }
+    if (camStopped?.n !== 0) throw new Error(`стоп не погасил CAM :81: ${camStopped?.n}`);
 
     let snap = null;
     for (let i = 0; i < 20; i++) {

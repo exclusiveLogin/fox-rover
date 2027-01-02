@@ -17,6 +17,7 @@ const JPEG = Buffer.from(
 
 let led = false;
 let client = false;
+let streams = 0;
 
 function json(res, body) {
   res.writeHead(200, { 'content-type': 'application/json' });
@@ -62,10 +63,15 @@ createServer(async (req, res) => {
     json(res, { on: led });
     return;
   }
+  if (req.method === 'GET' && path === '/debug/streams') {
+    json(res, { n: streams });
+    return;
+  }
   if (req.method === 'POST' && path === '/api/client') {
     const body = JSON.parse((await readBody(req)) || '{}');
-    client = Boolean(body.on);
-    if (client) led = false;
+    const next = Boolean(body.on);
+    if (next && !client) led = false;
+    client = next;
     json(res, { ok: true, on: client });
     return;
   }
@@ -74,6 +80,7 @@ createServer(async (req, res) => {
 }).listen(httpPort, host);
 
 createServer((req, res) => {
+  streams += 1;
   res.writeHead(200, {
     'content-type': 'multipart/x-mixed-replace;boundary=frame',
     'cache-control': 'no-store',
@@ -86,7 +93,15 @@ createServer((req, res) => {
   };
   tick();
   const timer = setInterval(tick, 80);
-  req.on('close', () => clearInterval(timer));
+  let gone = false;
+  const done = () => {
+    if (gone) return;
+    gone = true;
+    clearInterval(timer);
+    streams = Math.max(0, streams - 1);
+  };
+  res.on('close', done);
+  req.socket.on('close', done);
 }).listen(streamPort, host);
 
 console.log(`fake-cam http://${host}:${httpPort} stream :${streamPort}`);

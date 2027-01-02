@@ -1,0 +1,11 @@
+{
+  "_comment": "Привязка глаз и двухосевого подвеса. Каналы PCA и пределы серв правятся здесь, без правки кода.",
+  "cam": {
+    "id": "espcam",
+    "stream": "/cam/stream"
+  },
+  "pan": {
+    "x": { "channel": 0, "min_deg": 0, "max_deg": 180, "home_deg": 90, "invert": false },
+    "y": { "channel": 1, "min_deg": 0, "max_deg": 180, "home_deg": 90, "invert": false }
+  }
+}
