@@ -1981,3 +1981,49 @@ main {
   min-height: 0;
   max-height: none;
 }
+
+/* ── keepalive с Pi в шапке ──────────────────────────────────────────── */
+
+.pi-ka {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pi-ka__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink-muted) 25%, transparent);
+}
+
+.pi-ka--ok {
+  color: var(--ink);
+}
+
+.pi-ka--ok .pi-ka__dot {
+  background: #4cd964;
+  box-shadow: 0 0 0 2px rgba(76, 217, 100, 0.25);
+}
+
+.pi-ka--down {
+  color: #ff8a8a;
+  border-color: #a32020;
+}
+
+.pi-ka--down .pi-ka__dot {
+  background: #ff8a8a;
+  box-shadow: 0 0 0 2px rgba(255, 138, 138, 0.25);
+}
+
+.pi-ka--wait .pi-ka__dot {
+  background: #ffd27a;
+}

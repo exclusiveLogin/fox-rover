@@ -4,6 +4,7 @@ import { fetchSession } from './session';
 import { ThemeToggle } from './ThemeToggle';
 import type { Theme } from './theme';
 import { OtaChip } from '../features/ota/OtaChip';
+import { PiKeepalive } from './PiKeepalive';
 
 /** Рабочая шапка пульта. Без сессии — на login. */
 export function Shell({
@@ -49,6 +50,7 @@ export function Shell({
           <NavLink to="/settings/map">Назначения</NavLink>
           <NavLink to="/about">О проекте</NavLink>
           <OtaChip />
+          <PiKeepalive />
           <ThemeToggle theme={theme} onToggle={onToggle} />
         </nav>
       </header>
