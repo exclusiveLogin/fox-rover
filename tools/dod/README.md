@@ -31,6 +31,12 @@ node tools/dod/slice-04.mjs
 Слайс 04: keepalive, обрыв `/link`, нули ≤800 мс, ручник ≤2300 мс при выбеге. Dist `0.2.x` ≥ `0.2.2`.
 
 ```
+node tools/dod/slice-07.mjs
+```
+
+Слайс 07: session/login, preview `/login` и `/about`, Playwright, скрины. Команды без cookie → 401.
+
+```
 node tools/dod/slice-05.mjs
 ```
 

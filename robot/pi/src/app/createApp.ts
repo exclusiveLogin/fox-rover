@@ -14,6 +14,7 @@ import { resolveS3Host } from '../infrastructure/discovery/s3Lease.js';
 import { createLogger, type Logger } from '../infrastructure/log/logger.js';
 import { createCmdSend, type CmdSend } from '../infrastructure/udp/cmdSend.js';
 import { createTelemListen, type TelemListen } from '../infrastructure/udp/telemListen.js';
+import { createSessionStore } from '../application/auth/sessionStore.js';
 import { createHttpServer } from '../presentation/http/createHttpServer.js';
 import { createWsHub, type WsHub } from '../presentation/ws/createWsHub.js';
 
@@ -68,6 +69,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
   };
 
   const drive = new DriveService(fsm, cmd, log, startKeepalive);
+  const sessions = createSessionStore();
 
   const setOperatorLink = (up: boolean): void => {
     if (up) {
@@ -107,6 +109,8 @@ export function createApp(config: PiConfig = loadEnv()): App {
       stopKeepalive();
       return drive.estop();
     },
+    config,
+    sessions,
     log,
   });
 
@@ -141,6 +145,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
         server,
         log,
         snapshot,
+        sessions,
         onClients: (n) => {
           if (n > 0) setOperatorLink(true);
           else setOperatorLink(false);

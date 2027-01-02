@@ -8,6 +8,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { loginLocal } from './login-local.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const pi = resolve(root, 'robot/pi');
@@ -96,6 +97,7 @@ async function main() {
   let ws;
   try {
     await waitHealth();
+    const cookie = await loginLocal(`http://${host}:${httpPort}`);
     fake = spawn(process.execPath, [resolve(root, 'tools/dod/fake-s3.mjs')], {
       cwd: root,
       env: {
@@ -119,7 +121,7 @@ async function main() {
     if (snap.s3.rssi !== -55) throw new Error(`rssi=${snap.s3.rssi}`);
 
     const wsSnap = await new Promise((resolveP, reject) => {
-      ws = new WebSocket(`ws://${host}:${httpPort}/ws`);
+      ws = new WebSocket(`ws://${host}:${httpPort}/ws`, { headers: { cookie } });
       const timer = setTimeout(() => reject(new Error('ws timeout')), 4000);
       ws.on('message', (data) => {
         clearTimeout(timer);
@@ -131,7 +133,7 @@ async function main() {
 
     await fetch(`http://${host}:${httpPort}/drive`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ x: 0, y: 0.5 }),
     });
 

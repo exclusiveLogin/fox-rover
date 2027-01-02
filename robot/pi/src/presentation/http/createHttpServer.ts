@@ -1,6 +1,7 @@
 /**
  * HTTP presentation.
- * Health, telem, drive XY/raw, stop, jog, demo, link, estop.
+ * Health, session/login, telem, drive, snapshot.
+ * Команды пульта без сессии закрыты (слайс 07).
  */
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -9,6 +10,13 @@ import type { DriveOut } from '../../application/drive/driveService.js';
 import type { SnapshotDto } from '../../application/queries/getSnapshot.js';
 import type { TelemPayload } from '../../domain/protocol/piS3.js';
 import type { Logger } from '../../infrastructure/log/logger.js';
+import { clientIp, isTrustedIp, localHostIps } from '../../infrastructure/auth/clientIp.js';
+import {
+  SESSION_COOKIE,
+  readCookie,
+  type SessionStore,
+} from '../../application/auth/sessionStore.js';
+import type { PiConfig } from '../../infrastructure/config/loadEnv.js';
 
 export type DriveRaw = {
   left: number;
@@ -30,14 +38,17 @@ export type HttpDeps = {
   demoStop?: () => { ok: boolean; error?: string };
   setLink?: (up: boolean) => { ok: boolean; state: string };
   estop?: () => { ok: boolean; error?: string };
+  config: PiConfig;
+  sessions: SessionStore;
   log: Logger;
 };
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
+function sendJson(res: ServerResponse, status: number, body: unknown, extra?: Record<string, string>): void {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
+    ...extra,
   });
   res.end(payload);
 }
@@ -60,13 +71,79 @@ function parseJson(raw: string): Record<string, unknown> | null {
   }
 }
 
+function sessionId(req: IncomingMessage): string | undefined {
+  return readCookie(req.headers.cookie, SESSION_COOKIE);
+}
+
+function cookieHeader(id: string): string {
+  return `${SESSION_COOKIE}=${id}; HttpOnly; Path=/; SameSite=Lax`;
+}
+
 export function createHttpServer(deps: HttpDeps): Server {
+  const localIps = localHostIps();
+
+  const trustedOf = (req: IncomingMessage): boolean =>
+    isTrustedIp(clientIp(req), {
+      trustCidr: deps.config.trustCidr,
+      trustLocal: deps.config.trustLocal,
+      localIps,
+    });
+
+  const authed = (req: IncomingMessage): boolean => deps.sessions.has(sessionId(req));
+
+  const deny = (res: ServerResponse): void => {
+    sendJson(res, 401, { ok: false, error: 'auth' });
+  };
+
   return createServer((req: IncomingMessage, res: ServerResponse) => {
     const url = req.url ?? '/';
     const path = url.split('?')[0];
 
     if (req.method === 'GET' && path === '/health') {
       sendJson(res, 200, deps.getHealth());
+      return;
+    }
+
+    if (req.method === 'GET' && path === '/api/session') {
+      sendJson(res, 200, {
+        ok: true,
+        trusted: trustedOf(req),
+        authenticated: authed(req),
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && path === '/api/login') {
+      void readBody(req)
+        .then((raw) => {
+          const body = parseJson(raw);
+          if (!body) {
+            sendJson(res, 400, { ok: false, error: 'bad_json' });
+            return;
+          }
+          const trusted = trustedOf(req);
+          if (!trusted) {
+            const user = String(body.user ?? '');
+            const password = String(body.password ?? '');
+            if (user !== deps.config.uiUser || password !== deps.config.uiPassword) {
+              sendJson(res, 401, { ok: false, error: 'denied' });
+              return;
+            }
+          }
+          const id = deps.sessions.create();
+          sendJson(res, 200, { ok: true, trusted }, { 'set-cookie': cookieHeader(id) });
+        })
+        .catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          deps.log.error(`POST /api/login: ${msg}`);
+          sendJson(res, 500, { ok: false, error: 'login_failed' });
+        });
+      return;
+    }
+
+    if (req.method === 'POST' && path === '/api/logout') {
+      deps.sessions.drop(sessionId(req));
+      sendJson(res, 200, { ok: true }, { 'set-cookie': `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0` });
       return;
     }
 
@@ -82,6 +159,21 @@ export function createHttpServer(deps: HttpDeps): Server {
 
     if (req.method === 'GET' && path === '/snapshot' && deps.getSnapshot) {
       sendJson(res, 200, deps.getSnapshot());
+      return;
+    }
+
+    const guarded = new Set([
+      '/drive',
+      '/stop',
+      '/stop-mode',
+      '/jog',
+      '/demo/start',
+      '/demo/stop',
+      '/estop',
+      '/link',
+    ]);
+    if (guarded.has(path) && !authed(req)) {
+      deny(res);
       return;
     }
 
