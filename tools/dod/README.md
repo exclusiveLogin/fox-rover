@@ -95,3 +95,9 @@ node tools/dod/slice-12.mjs
 ```
 
 Слайс 12: CV ready, плитки Scene/Motion/POI, слайдеры настроек, скрины.
+
+```
+node tools/dod/slice-r12.mjs
+```
+
+Слайс R12: CV overlay/плитки, скрины до/после.

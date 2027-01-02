@@ -916,6 +916,10 @@ main {
   .page--about .stats,
   .login-error,
   .page--work .pult > *,
+  .cv__overlay,
+  .cv__status,
+  .cv__tiles,
+  .cv__layers,
   .ota-chip__drop,
   .video__overlay,
   .settings > *,
@@ -1312,4 +1316,89 @@ main {
 .settings,
 .dash {
   gap: 18px;
+}
+
+/* ── CV R: плавность overlay и плиток, слои те же ─────── */
+
+.cv {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 8px;
+}
+
+.cv__overlay {
+  animation: rise-in 0.35s var(--ease) both;
+}
+
+.cv__status {
+  position: static;
+  order: 3;
+  color: #f5f3ee;
+  animation: rise-in 0.4s var(--ease) both;
+}
+
+.cv__tiles,
+.cv__layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  animation: rise-in 0.45s var(--ease) both;
+}
+
+.cv-tile {
+  margin: 0;
+  border-radius: 10px;
+  transition: transform 0.28s var(--ease), border-color 0.28s var(--ease), box-shadow 0.28s var(--ease);
+}
+
+.cv-tile:hover,
+.cv-tile:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
+}
+
+.cv-tile:focus-visible,
+.cv__layers input:focus-visible,
+.cv-tile__eye:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.cv-tile__eye {
+  transition: color 0.22s var(--ease), opacity 0.22s var(--ease);
+}
+
+.cv-tile__prev {
+  border-radius: 4px;
+  transition: opacity 0.28s var(--ease);
+}
+
+.cv__layers {
+  margin-top: 0;
+  order: 2;
+}
+
+.cv__tiles {
+  order: 1;
+}
+
+.video__img--desat,
+.video__img--hide {
+  transition: filter 0.35s var(--ease), opacity 0.35s var(--ease);
+}
+
+@media (max-width: 720px) {
+  .cv {
+    padding: 6px;
+  }
+
+  .cv__tiles,
+  .cv__layers {
+    gap: 6px;
+  }
 }
