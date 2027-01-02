@@ -18,6 +18,8 @@ export function createTelemListen(opts: {
   host?: string;
   link: S3LinkState;
   log: Logger;
+  /** IP источника HELLO/TELEM: запасной адрес команд, если лизы AP недоступны. */
+  onHost?: (ip: string) => void;
 }): TelemListen {
   const sock = dgram.createSocket('udp4');
   let bound = false;
@@ -37,6 +39,7 @@ export function createTelemListen(opts: {
       opts.link.hello = hello;
       opts.link.helloCount += 1;
       opts.link.s3Host = rinfo.address;
+      opts.onHost?.(rinfo.address);
       opts.log.info(
         `HELLO from ${rinfo.address} fw=${hello.fwMajor}.${hello.fwMinor}.${hello.fwPatch} driver=${hello.driver} boot=${hello.bootId} seq=${frame.seq}`,
       );
@@ -52,6 +55,7 @@ export function createTelemListen(opts: {
       opts.link.telemCount += 1;
       opts.link.lastTelemAt = Date.now();
       opts.link.s3Host = rinfo.address;
+      opts.onHost?.(rinfo.address);
       if (opts.link.telemCount === 1 || opts.link.telemCount % 20 === 0) {
         opts.log.info(
           `TELEM from ${rinfo.address} n=${opts.link.telemCount} L=${telem.leftApplied} R=${telem.rightApplied} seq=${frame.seq}`,
