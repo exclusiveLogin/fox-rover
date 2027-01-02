@@ -1,12 +1,13 @@
 /**
- * Composition root: FSM, HTTP, UDP, Drive.
- * Слайс 05: XY через микшер, jog/demo/stop; keepalive на время хода.
+ * Composition root: FSM, HTTP, WS, UDP, Drive.
+ * Слайс 06: snapshot OSD и `/ws`; живой WS держит keepalive.
  */
 
 import type { Server } from 'node:http';
 import { DriveService } from '../application/drive/driveService.js';
 import { RoverFsm } from '../application/fsm/roverFsm.js';
 import { getHealth } from '../application/queries/getHealth.js';
+import { getSnapshot } from '../application/queries/getSnapshot.js';
 import { emptyS3Link, type S3LinkState } from '../application/telemetry/s3Link.js';
 import { loadEnv, type PiConfig } from '../infrastructure/config/loadEnv.js';
 import { resolveS3Host } from '../infrastructure/discovery/s3Lease.js';
@@ -14,6 +15,7 @@ import { createLogger, type Logger } from '../infrastructure/log/logger.js';
 import { createCmdSend, type CmdSend } from '../infrastructure/udp/cmdSend.js';
 import { createTelemListen, type TelemListen } from '../infrastructure/udp/telemListen.js';
 import { createHttpServer } from '../presentation/http/createHttpServer.js';
+import { createWsHub, type WsHub } from '../presentation/ws/createWsHub.js';
 
 const KEEPALIVE_MS = 250;
 
@@ -31,6 +33,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
   const log = createLogger();
   const fsm = new RoverFsm(log);
   const link = emptyS3Link();
+  const startedAt = Date.now();
   const telem: TelemListen = createTelemListen({
     port: config.udpTelemPort,
     link,
@@ -38,6 +41,16 @@ export function createApp(config: PiConfig = loadEnv()): App {
   });
   const cmd: CmdSend = createCmdSend({ port: config.udpCmdPort, log });
   let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
+  let wsTimer: ReturnType<typeof setInterval> | null = null;
+  let hub: WsHub | null = null;
+
+  const snapshot = () =>
+    getSnapshot({
+      state: fsm.getState(),
+      link,
+      drive: drive.getLast(),
+      startedAt,
+    });
 
   const stopKeepalive = (): void => {
     if (keepaliveTimer) {
@@ -56,10 +69,26 @@ export function createApp(config: PiConfig = loadEnv()): App {
 
   const drive = new DriveService(fsm, cmd, log, startKeepalive);
 
+  const setOperatorLink = (up: boolean): void => {
+    if (up) {
+      fsm.clearEstop();
+      if (fsm.getState() === 'link_lost') fsm.enterIdle();
+      startKeepalive();
+      log.info('operator link up');
+    } else {
+      drive.stopDemo();
+      stopKeepalive();
+      cmd.sendDrive(0, 0, drive.getStopMode(), 0);
+      fsm.enterLinkLost();
+      log.info('operator link down → link_lost');
+    }
+  };
+
   const server = createHttpServer({
     getHealth: () => getHealth(fsm),
     getTelem: () => link.telem,
     getDrive: () => drive.getLast(),
+    getSnapshot: snapshot,
     applyDrive: (body) => drive.driveRaw(body.left, body.right, body.stop_mode),
     driveXY: (x, y) => drive.driveXY(x, y),
     stop: () => drive.stop(),
@@ -71,18 +100,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
       return drive.stop();
     },
     setLink: (up) => {
-      if (up) {
-        fsm.clearEstop();
-        if (fsm.getState() === 'link_lost') fsm.enterIdle();
-        startKeepalive();
-        log.info('operator link up');
-      } else {
-        drive.stopDemo();
-        stopKeepalive();
-        cmd.sendDrive(0, 0, drive.getStopMode(), 0);
-        fsm.enterLinkLost();
-        log.info('operator link down → link_lost');
-      }
+      setOperatorLink(up);
       return { ok: true, state: fsm.getState() };
     },
     estop: () => {
@@ -118,10 +136,25 @@ export function createApp(config: PiConfig = loadEnv()): App {
           resolve();
         });
       });
+
+      hub = createWsHub({
+        server,
+        log,
+        snapshot,
+        onClients: (n) => {
+          if (n > 0) setOperatorLink(true);
+          else setOperatorLink(false);
+        },
+      });
+      wsTimer = setInterval(() => {
+        hub?.broadcast(snapshot());
+      }, 50);
     },
     stop: async () => {
       drive.stopDemo();
       stopKeepalive();
+      if (wsTimer) clearInterval(wsTimer);
+      hub?.close();
       cmd.close();
       await telem.stop();
       await new Promise<void>((resolve, reject) => {

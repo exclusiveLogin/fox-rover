@@ -6,6 +6,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { HealthDto } from '../../application/queries/getHealth.js';
 import type { DriveOut } from '../../application/drive/driveService.js';
+import type { SnapshotDto } from '../../application/queries/getSnapshot.js';
 import type { TelemPayload } from '../../domain/protocol/piS3.js';
 import type { Logger } from '../../infrastructure/log/logger.js';
 
@@ -19,6 +20,7 @@ export type HttpDeps = {
   getHealth: () => HealthDto;
   getTelem?: () => TelemPayload | null;
   getDrive?: () => DriveOut;
+  getSnapshot?: () => SnapshotDto;
   applyDrive?: (cmd: DriveRaw) => { ok: boolean; error?: string };
   driveXY?: (x: number, y: number) => { ok: boolean; error?: string; out?: DriveOut };
   stop?: () => { ok: boolean; error?: string };
@@ -75,6 +77,11 @@ export function createHttpServer(deps: HttpDeps): Server {
 
     if (req.method === 'GET' && path === '/drive' && deps.getDrive) {
       sendJson(res, 200, { ok: true, drive: deps.getDrive() });
+      return;
+    }
+
+    if (req.method === 'GET' && path === '/snapshot' && deps.getSnapshot) {
+      sendJson(res, 200, deps.getSnapshot());
       return;
     }
 
