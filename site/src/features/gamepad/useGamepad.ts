@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { buttonPressed, padToDrive, type PadDrive } from './padMap';
+import { loadMap } from '../input/inputMap';
 
 export type PadState = {
   connected: boolean;
@@ -40,12 +41,15 @@ export function useGamepad(mode: 'dual' | 'single'): PadState {
         setState((prev) => (prev.connected ? IDLE : prev));
         return;
       }
+      const map = loadMap();
+      const stopIdx = map.stop.pad?.kind === 'button' ? map.stop.pad.index : 0;
+      const estopIdx = map.estop.pad?.kind === 'button' ? map.estop.pad.index : 1;
       const next: PadState = {
         connected: true,
         id: pad.id,
         drive: padToDrive(pad.axes, modeRef.current),
-        stop: buttonPressed(pad.buttons, 0),
-        estop: buttonPressed(pad.buttons, 1),
+        stop: buttonPressed(pad.buttons, stopIdx),
+        estop: buttonPressed(pad.buttons, estopIdx),
       };
       setState((prev) =>
         prev.connected === next.connected &&

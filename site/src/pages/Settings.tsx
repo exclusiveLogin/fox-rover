@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import EspStatus from '../EspStatus';
 import { apiJson, apiPost } from '../app/api';
 import { ExpoChart } from '../features/settings/ExpoChart';
@@ -64,6 +65,9 @@ export default function Settings() {
   return (
     <main className="settings">
       <h1 className="hero__title">Настройки</h1>
+      <p className="hero__lead">
+        <Link to="/settings/map">Назначения вводов</Link>
+      </p>
       {dirty ? (
         <button type="button" className="btn btn--primary" onClick={() => void save()}>
           Сохранить

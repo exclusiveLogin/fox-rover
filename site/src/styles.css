@@ -1307,6 +1307,25 @@ main {
   gap: 8px;
 }
 
+.map__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.map__table th,
+.map__table td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 6px;
+  text-align: left;
+}
+
+.map__table input[type='text'],
+.map__table input:not([type='checkbox']) {
+  width: 100%;
+  max-width: 140px;
+}
+
 /* ── dash/settings R ─────────────────────────────────── */
 
 .settings > *,

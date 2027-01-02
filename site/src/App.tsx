@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import Pult from './pages/Pult';
 import Dash from './pages/Dash';
 import Settings from './pages/Settings';
+import MapSettings from './pages/MapSettings';
 import { useEffect, useState } from 'react';
 import { fetchSession } from './app/session';
 
@@ -47,6 +48,14 @@ export default function App() {
         element={
           <Shell theme={theme} onToggle={toggle}>
             <Settings />
+          </Shell>
+        }
+      />
+      <Route
+        path="/settings/map"
+        element={
+          <Shell theme={theme} onToggle={toggle}>
+            <MapSettings />
           </Shell>
         }
       />

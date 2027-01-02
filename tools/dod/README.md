@@ -113,3 +113,9 @@ node tools/dod/slice-15.mjs
 ```
 
 Слайс 15: unit осей Gamepad, пульт без пада, эмуляция HID.
+
+```
+node tools/dod/slice-16.mjs
+```
+
+Слайс 16: `/settings/map`, hide UI, возврат кнопки.
