@@ -37,4 +37,5 @@
 - Слайс 12: OpenCV.js локально, compositor, плитки C1–C15. Host DoD зелёный. PR #41.
 - R12: только motion/отступы CV overlay и плиток. PR #42.
 - Слайс 14: LDS01/pylidar, TS01 тумблер, фейк на хосте, нет порта не валит Pi. PR #43.
-- Слайс 15: Gamepad API, нет пада пульт жив.
+- Слайс 15: Gamepad API, нет пада пульт жив. PR #44.
+- Слайс 16: `/settings/map`, hide UI, клавиатура.

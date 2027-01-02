@@ -6,6 +6,7 @@ import { VideoStage } from '../features/video/VideoStage';
 import type { SnapshotView } from '../features/osd/OsdOverlay';
 import { CvPanel } from '../features/cv/CvPanel';
 import { useGamepad } from '../features/gamepad/useGamepad';
+import { loadMap, uiVisible, type InputMap } from '../features/input/inputMap';
 import {
   DEFAULT_MOTION,
   DEFAULT_POI,
@@ -50,6 +51,7 @@ export default function Pult() {
   const drive = useRef({ x: 0, y: 0 });
   const pad = useGamepad(mode);
   const padBtn = useRef({ stop: false, estop: false });
+  const [map, setMap] = useState<InputMap>(() => loadMap());
 
   const xy = useMemo(() => {
     if (pad.connected) return pad.drive;
@@ -60,6 +62,44 @@ export default function Pult() {
   useEffect(() => {
     drive.current = xy;
   }, [xy]);
+
+  useEffect(() => {
+    const sync = () => setMap(loadMap());
+    window.addEventListener('storage', sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('focus', sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.repeat) return;
+      const key = ev.code;
+      if (map.drive_xy.key && (key === 'KeyW' || key === 'ArrowUp')) setLy(1);
+      if (key === 'KeyS' || key === 'ArrowDown') setLy(-1);
+      if (key === 'KeyA' || key === 'ArrowLeft') setRx(-1);
+      if (key === 'KeyD' || key === 'ArrowRight') setRx(1);
+      if (map.stop.key && key === map.stop.key) {
+        setLx(0);
+        setLy(0);
+        setRx(0);
+        void apiPost('/stop').catch(() => undefined);
+      }
+      if (map.estop.key && key === map.estop.key) void apiPost('/estop').catch(() => undefined);
+    };
+    const onUp = (ev: KeyboardEvent) => {
+      if (['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].includes(ev.code)) setLy(0);
+      if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(ev.code)) setRx(0);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onUp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onUp);
+    };
+  }, [map]);
 
   useEffect(() => {
     localStorage.setItem(MODE_KEY, mode);
@@ -153,6 +193,9 @@ export default function Pult() {
         desat={desat}
         webcam={webcam}
         motionOsd={cvMotion}
+        showStream={uiVisible(map, 'stream')}
+        showPhoto={uiVisible(map, 'cam_photo')}
+        showLed={uiVisible(map, 'cam_led')}
         onMedia={setMedia}
         overlay={
           <CvPanel
@@ -166,11 +209,13 @@ export default function Pult() {
           />
         }
       />
-      <div className="pult__row">
-        <label className="pult__check">
-          <input type="checkbox" checked={webcam} onChange={(e) => setWebcam(e.target.checked)} /> вебка
-        </label>
-      </div>
+      {uiVisible(map, 'webcam') ? (
+        <div className="pult__row">
+          <label className="pult__check">
+            <input type="checkbox" checked={webcam} onChange={(e) => setWebcam(e.target.checked)} /> вебка
+          </label>
+        </div>
+      ) : null}
       <div className="pult__row">
         <label className="pult__check">
           <input type="checkbox" checked={osdOn} onChange={(e) => setOsdOn(e.target.checked)} /> OSD
@@ -255,18 +300,20 @@ export default function Pult() {
         <button type="button" className="btn" onClick={() => void apiPost('/jog', { side: 'right', dir: -1 })}>
           Jog R−
         </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            setLx(0);
-            setLy(0);
-            setRx(0);
-            void apiPost('/stop');
-          }}
-        >
-          STOP
-        </button>
+        {uiVisible(map, 'stop') ? (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setLx(0);
+              setLy(0);
+              setRx(0);
+              void apiPost('/stop');
+            }}
+          >
+            STOP
+          </button>
+        ) : null}
         <button type="button" className="btn" onClick={() => void apiPost('/demo/start')}>
           Demo
         </button>
@@ -280,9 +327,11 @@ export default function Pult() {
         >
           {snap?.drive.stop_mode ? 'ручник' : 'выбег'}
         </button>
-        <button type="button" className="btn btn--danger" onClick={() => void apiPost('/estop')}>
-          Estop
-        </button>
+        {uiVisible(map, 'estop') ? (
+          <button type="button" className="btn btn--danger" onClick={() => void apiPost('/estop')}>
+            Estop
+          </button>
+        ) : null}
       </div>
     </main>
   );

@@ -45,6 +45,7 @@ export function Shell({
           <NavLink to="/pult">Пульт</NavLink>
           <NavLink to="/dash">Дашборд</NavLink>
           <NavLink to="/settings">Настройки</NavLink>
+          <NavLink to="/settings/map">Назначения</NavLink>
           <NavLink to="/about">О проекте</NavLink>
           <OtaChip />
           <ThemeToggle theme={theme} onToggle={onToggle} />

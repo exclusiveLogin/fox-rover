@@ -10,6 +10,9 @@ type VideoStageProps = {
   webcam?: boolean;
   motionOsd?: string;
   onMedia?: (el: HTMLImageElement | HTMLVideoElement | null) => void;
+  showStream?: boolean;
+  showPhoto?: boolean;
+  showLed?: boolean;
 };
 
 /** MJPEG /cam/stream, фото вместо потока, реконнект 3 с, вебка для CV. */
@@ -22,6 +25,9 @@ export function VideoStage({
   webcam = false,
   motionOsd,
   onMedia,
+  showStream = true,
+  showPhoto = true,
+  showLed = true,
 }: VideoStageProps) {
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -153,15 +159,21 @@ export function VideoStage({
         <OsdOverlay snap={snap} on={osdOn} motion={motionOsd} />
       </div>
       <div className="video__bar">
-        <button type="button" className="btn" onClick={streaming ? stop : start}>
-          {streaming ? 'Стоп стрим' : 'Старт стрим'}
-        </button>
-        <button type="button" className="btn" onClick={() => void photo()}>
-          Фото
-        </button>
-        <button type="button" className="btn" onClick={() => void led()}>
-          LED
-        </button>
+        {showStream ? (
+          <button type="button" className="btn" onClick={streaming ? stop : start}>
+            {streaming ? 'Стоп стрим' : 'Старт стрим'}
+          </button>
+        ) : null}
+        {showPhoto ? (
+          <button type="button" className="btn" onClick={() => void photo()}>
+            Фото
+          </button>
+        ) : null}
+        {showLed ? (
+          <button type="button" className="btn" onClick={() => void led()}>
+            LED
+          </button>
+        ) : null}
         <span className="video__url">/cam/stream</span>
       </div>
     </section>
