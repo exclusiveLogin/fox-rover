@@ -9,11 +9,11 @@ npm test
 npm start
 ```
 
-Проверка слайса 01 из корня репо: `node tools/dod/slice-01.mjs`.
+Проверка из корня репо: `node tools/dod/slice-01.mjs`, `node tools/dod/slice-02.mjs`.
 
 
 `--include=dev` обязателен: на хосте глобально `npm omit=dev`, без него `typescript` не ставится.
 
-Дальше: транспорт к ESP32-S3, приём телеметрии, команды, камера/зрение.
+Слайс 02: UDP `:42002`, лог HELLO/TELEM, discovery `fox-s3`. Команды хода — следующие слайсы.
 
 Конфиг — `.env` (образец `.env.example`). Архитектура — `docs/sdd/hld.md`, ADR 0006.

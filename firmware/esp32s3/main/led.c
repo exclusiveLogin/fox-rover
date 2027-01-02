@@ -20,6 +20,7 @@ static rmt_encoder_handle_t s_enc;
 
 static volatile bool s_wifi = false;
 static volatile bool s_link = false;
+static volatile bool s_client = false;
 static volatile uint32_t s_blue_until = 0;
 static volatile uint32_t s_udp_until = 0;
 
@@ -63,13 +64,18 @@ static void led_task(void *arg)
             r = 0;
             g = 24;
             b = k;
-        } else if (s_wifi && s_link) {
-            /* связь есть: зелёный слабо горит */
+        } else if (s_wifi && s_link && s_client) {
+            /* клиент на Pi: зелёный слабо горит */
             r = 0;
             g = 30;
             b = 6;
+        } else if (s_wifi && s_link) {
+            /* линк с Pi есть, клиента нет: синий */
+            r = 0;
+            g = 8;
+            b = 36;
         } else {
-            /* связи нет: красный пульс */
+            /* нет Wi-Fi / нет линка с Pi: красный пульс */
             uint32_t ph = (t / 40) % 150;
             uint8_t k = ph < 75 ? (uint8_t)ph : (uint8_t)(150 - ph);
             r = (uint8_t)(k * 2);
@@ -132,6 +138,11 @@ void led_set_wifi(bool up)
 void led_set_link(bool up)
 {
     s_link = up;
+}
+
+void led_set_client(bool on)
+{
+    s_client = on;
 }
 
 void led_blue_flash(uint32_t ms)

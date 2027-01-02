@@ -8,3 +8,11 @@ node tools/dod/slice-01.mjs
 
 Слайс 01: сборка и тесты `robot/pi`, старт сервиса, `GET /health`, лог `boot→idle`, `.env` не в git.
 Порт проверки по умолчанию `18100`, чтобы не пересечься с возможным сервисом на `8100`.
+
+```
+node tools/dod/slice-02.mjs
+```
+
+Слайс 02: codec-тесты, fake S3, лог HELLO+TELEM, hostname `fox-s3` в дереве, версия прошивки `0.2.0`.
+Перед оркестратором собрать dist: `bash tools/build-firmware.sh esp32s3`.
+Порты проверки: HTTP `18102`, telem `18202`.

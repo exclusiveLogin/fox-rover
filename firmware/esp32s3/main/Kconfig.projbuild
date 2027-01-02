@@ -12,4 +12,8 @@ menu "fox-rover"
         string "URL образа для OTA по умолчанию"
         default "http://10.42.0.1:8080/firmware/fox_rover-ota.bin"
 
+    config FOX_HOSTNAME
+        string "DHCP hostname (по нему Pi узнаёт S3)"
+        default "fox-s3"
+
 endmenu

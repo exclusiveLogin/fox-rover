@@ -16,6 +16,9 @@ void led_set_wifi(bool up);
 /** Есть связь с Pi (успешный запрос к беку). */
 void led_set_link(bool up);
 
+/** Операторский клиент на Pi жив (keepalive / флаг DRIVE). */
+void led_set_client(bool on);
+
 /** Короткая синяя вспышка: запрос к беку Pi. */
 void led_blue_flash(uint32_t ms);
 

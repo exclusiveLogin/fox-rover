@@ -7,7 +7,7 @@
       "name": "ESP32-S3 · нижний уровень",
       "chip": "esp32s3",
       "mac": "1c:db:d4:74:7d:38",
-      "hostname": "espressif",
+      "hostname": "fox-s3",
       "dist": "firmware/dist/esp32s3",
       "ota_bin": "fox_rover-ota.bin"
     },

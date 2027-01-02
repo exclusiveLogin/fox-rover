@@ -1,7 +1,7 @@
 # Устройства (devices.json) и мульти-девайс бэкенд
 
 Раньше Pi знал ровно одну железку (ESP32-S3) — всё было зашито: путь `firmware/dist/esp32s3`,
-DHCP-хостнейм `espressif`, один `/api/esp`. С появлением ESP32-CAM это переехало в реестр.
+DHCP-hostname S3 `fox-s3` (слайс 02; раньше плата представлялась как `espressif`).
 
 ## Конфиг: `devices.json` (корень репо)
 
@@ -14,7 +14,7 @@ DHCP-хостнейм `espressif`, один `/api/esp`. С появлением 
       "name": "ESP32-S3 · нижний уровень",
       "chip": "esp32s3",
       "mac": "1c:db:d4:74:7d:38",
-      "hostname": "espressif",
+      "hostname": "fox-s3",
       "dist": "firmware/dist/esp32s3",
       "ota_bin": "fox_rover-ota.bin"
     },
@@ -40,9 +40,9 @@ DHCP-хостнейм `espressif`, один `/api/esp`. С появлением 
 2. если MAC не задан/не найден — по DHCP-хостнейму;
 3. если и так нет — используется прошлый известный IP из состояния.
 
-Прошивка ESP32-CAM ставит hostname `fox-cam` (`CONFIG_FOX_HOSTNAME`) через
-`esp_netif_set_hostname`, поэтому её достаточно, даже пока MAC неизвестен. ESP32-S3 оставлен
-на дефолтном `espressif`, но у него прописан MAC — опознаётся однозначно.
+Прошивка ESP32-CAM ставит hostname `fox-cam`, ESP32-S3 с 0.2.0 — `fox-s3`
+(`CONFIG_FOX_HOSTNAME` + `esp_netif_set_hostname`). MAC S3 по-прежнему запасной ключ,
+если лиз ещё со старым именем.
 
 ## API (порт 8090 на Pi, nginx проксирует)
 
