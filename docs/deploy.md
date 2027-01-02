@@ -59,7 +59,9 @@ git pull --ff-only
 
 `docker compose up -d` идемпотентен: если конфиг не менялся, контейнер не пересоздаётся.
 
-## Статус ESP на сайте
+## Статус устройств на сайте
+
+Страница `/devices`: виджеты Pi (Git), S3 и CAM (OTA).
 
 `tools/esp-status.py` (systemd-юнит `tools/esp-status.service`) опрашивает ESP раз в 8 с
 и отдаёт `http://0.0.0.0:8090/api/esp`; nginx (`location = /api/esp`) проксирует это в сайт.
