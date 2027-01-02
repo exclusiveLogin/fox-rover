@@ -1,0 +1,202 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { apiPost } from '../app/api';
+import { Stick } from '../features/pult/Stick';
+import { previewAxis } from '../features/pult/mixerPreview';
+import { VideoStage } from '../features/video/VideoStage';
+import type { SnapshotView } from '../features/osd/OsdOverlay';
+
+const SCALE_KEY = 'fox-stick-scale';
+const MODE_KEY = 'fox-stick-mode';
+
+function loadNum(key: string, fallback: number): number {
+  const raw = localStorage.getItem(key);
+  if (raw === null) return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/** Пульт F: видео, стики, PAN, jog, стоп. CV-плитки — слайс 12. */
+export default function Pult() {
+  const [snap, setSnap] = useState<SnapshotView | null>(null);
+  const [wsOk, setWsOk] = useState(false);
+  const [osdOn, setOsdOn] = useState(true);
+  const [mode, setMode] = useState<'dual' | 'single'>(() =>
+    localStorage.getItem(MODE_KEY) === 'single' ? 'single' : 'dual',
+  );
+  const [scale, setScale] = useState(() => Math.min(175, Math.max(25, loadNum(SCALE_KEY, 100))));
+  const [lx, setLx] = useState(0);
+  const [ly, setLy] = useState(0);
+  const [rx, setRx] = useState(0);
+  const [pan, setPan] = useState(90);
+  const drive = useRef({ x: 0, y: 0 });
+
+  const xy = useMemo(() => {
+    if (mode === 'single') return { x: lx, y: ly };
+    return { x: rx, y: ly };
+  }, [mode, lx, ly, rx]);
+
+  useEffect(() => {
+    drive.current = xy;
+  }, [xy]);
+
+  useEffect(() => {
+    localStorage.setItem(MODE_KEY, mode);
+  }, [mode]);
+
+  useEffect(() => {
+    localStorage.setItem(SCALE_KEY, String(scale));
+  }, [scale]);
+
+  useEffect(() => {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const sock = new WebSocket(`${proto}://${location.host}/ws`);
+    sock.onopen = () => setWsOk(true);
+    sock.onclose = () => setWsOk(false);
+    sock.onmessage = (ev) => {
+      try {
+        setSnap(JSON.parse(String(ev.data)) as SnapshotView);
+      } catch {
+        /* кадр битый — ждём следующий */
+      }
+    };
+    return () => sock.close();
+  }, []);
+
+  useEffect(() => {
+    const send = () => {
+      const { x, y } = drive.current;
+      void apiPost('/drive', { x, y }).catch(() => undefined);
+    };
+    send();
+    const t = window.setInterval(send, 250);
+    return () => window.clearInterval(t);
+  }, [xy.x, xy.y]);
+
+  const yPrev = previewAxis(xy.y);
+  const xPrev = previewAxis(xy.x);
+  const link = wsOk ? (snap?.s3.online ? 'S3 на связи' : 'WS есть, S3 молчит') : 'Подключение…';
+
+  return (
+    <main className="pult">
+      <div className="pult__status">
+        {link}
+        {snap?.estop ? ' · ESTOP' : ''}
+        {snap?.cam.online ? ' · CAM онлайн' : ' · CAM офлайн'}
+      </div>
+      <VideoStage snap={snap} osdOn={osdOn} />
+      <div className="pult__row">
+        <label className="pult__check">
+          <input type="checkbox" checked={osdOn} onChange={(e) => setOsdOn(e.target.checked)} /> OSD
+        </label>
+        <label className="pult__check">
+          <input
+            type="checkbox"
+            checked={mode === 'single'}
+            onChange={(e) => setMode(e.target.checked ? 'single' : 'dual')}
+          />{' '}
+          один стик
+        </label>
+        <label>
+          масштаб {scale}%
+          <input
+            type="range"
+            min={25}
+            max={175}
+            value={scale}
+            onChange={(e) => setScale(Number(e.target.value))}
+          />
+        </label>
+      </div>
+      <div className="pult__sticks">
+        {mode === 'dual' ? (
+          <>
+            <Stick label="газ" axis="y" x={0} y={ly} scale={scale} onChange={(_x, y) => setLy(y)} />
+            <Stick label="руль" axis="xy" x={rx} y={0} scale={scale} onChange={(x) => setRx(x)} />
+          </>
+        ) : (
+          <Stick
+            label="XY"
+            axis="xy"
+            x={lx}
+            y={ly}
+            scale={scale}
+            onChange={(x, y) => {
+              setLx(x);
+              setLy(y);
+            }}
+          />
+        )}
+        <div className="pult__axes">
+          <div>
+            Y {yPrev.raw.toFixed(2)} → {yPrev.expo.toFixed(2)}
+          </div>
+          <div>
+            X {xPrev.raw.toFixed(2)} → {xPrev.expo.toFixed(2)}
+          </div>
+          <div className="pwm">
+            <span>L</span>
+            <i style={{ width: `${Math.min(100, Math.abs(snap?.drive.left ?? 0) / 10)}%` }} />
+            <span>R</span>
+            <i style={{ width: `${Math.min(100, Math.abs(snap?.drive.right ?? 0) / 10)}%` }} />
+          </div>
+        </div>
+      </div>
+      <label className="pult__pan">
+        PAN {pan}°
+        <input
+          type="range"
+          min={0}
+          max={180}
+          value={pan}
+          onChange={(e) => {
+            const deg = Number(e.target.value);
+            setPan(deg);
+            void apiPost('/pan', { deg }).catch(() => undefined);
+          }}
+        />
+      </label>
+      <div className="pult__btns">
+        <button type="button" className="btn" onClick={() => void apiPost('/jog', { side: 'left', dir: 1 })}>
+          Jog L+
+        </button>
+        <button type="button" className="btn" onClick={() => void apiPost('/jog', { side: 'left', dir: -1 })}>
+          Jog L−
+        </button>
+        <button type="button" className="btn" onClick={() => void apiPost('/jog', { side: 'right', dir: 1 })}>
+          Jog R+
+        </button>
+        <button type="button" className="btn" onClick={() => void apiPost('/jog', { side: 'right', dir: -1 })}>
+          Jog R−
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setLx(0);
+            setLy(0);
+            setRx(0);
+            void apiPost('/stop');
+          }}
+        >
+          STOP
+        </button>
+        <button type="button" className="btn" onClick={() => void apiPost('/demo/start')}>
+          Demo
+        </button>
+        <button type="button" className="btn" onClick={() => void apiPost('/demo/stop')}>
+          Demo стоп
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => void apiPost('/stop-mode', { stop_mode: snap?.drive.stop_mode ? 0 : 1 })}
+        >
+          {snap?.drive.stop_mode ? 'ручник' : 'выбег'}
+        </button>
+        <button type="button" className="btn btn--danger" onClick={() => void apiPost('/estop')}>
+          Estop
+        </button>
+      </div>
+    </main>
+  );
+}
