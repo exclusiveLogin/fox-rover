@@ -54,49 +54,8 @@ static uint32_t now_ms(void)
     return (uint32_t)(esp_log_timestamp());
 }
 
-static void led_task(void *arg)
-{
-    (void)arg;
-    bool on = false;
-    uint32_t last = 0;
-
-    while (1) {
-        uint32_t t = now_ms();
-        uint32_t phase = t % 2000;
-        bool want = false;
-
-        if (s_client_on) {
-            /* клиент есть: GPIO только фонарик с пульта */
-            want = s_flash_on ? true : false;
-        } else if (t < s_led_udp_until) {
-            want = ((t % 150) < 70);
-        } else if (t < s_led_activity_until) {
-            uint32_t k = t % 300;
-            want = (k < 60) || (k > 120 && k < 180);
-        } else {
-            switch (s_led_mode) {
-            case LED_HEARTBEAT:
-                want = phase < 60;
-                break;
-            case LED_ERROR:
-                want = (t % 300) < 120;
-                break;
-            default:
-                want = false;
-                break;
-            }
-        }
-
-        if (want != on && (t - last) < 10000) {
-            gpio_set_level(LED_GPIO, want ? 1 : 0);
-            on = want;
-        }
-        last = t;
-        vTaskDelay(pdMS_TO_TICKS(20));
-    }
-}
-
-static void led_init(void)
+/* Камера после init может перехватить GPIO4. Возвращаем пин фонарику. */
+static void led_gpio_setup(void)
 {
     gpio_config_t io = {
         .pin_bit_mask = 1ULL << LED_GPIO,
@@ -106,6 +65,52 @@ static void led_init(void)
         .intr_type = GPIO_INTR_DISABLE,
     };
     gpio_config(&io);
+    gpio_set_drive_capability(LED_GPIO, GPIO_DRIVE_CAP_3);
+}
+
+static bool led_want(uint32_t t)
+{
+    uint32_t phase = t % 2000;
+
+    if (s_client_on) {
+        /* клиент есть: GPIO только фонарик с пульта */
+        return s_flash_on ? true : false;
+    }
+    if (t < s_led_udp_until) {
+        return ((t % 150) < 70);
+    }
+    if (t < s_led_activity_until) {
+        uint32_t k = t % 300;
+        return (k < 60) || (k > 120 && k < 180);
+    }
+    switch (s_led_mode) {
+    case LED_HEARTBEAT:
+        return phase < 60;
+    case LED_ERROR:
+        return (t % 300) < 120;
+    default:
+        return false;
+    }
+}
+
+static void led_apply(void)
+{
+    gpio_set_level(LED_GPIO, led_want(now_ms()) ? 1 : 0);
+}
+
+static void led_task(void *arg)
+{
+    (void)arg;
+    while (1) {
+        /* Каждый тик подтверждаем уровень: чужой init не должен залипать пин. */
+        led_apply();
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
+
+static void led_init(void)
+{
+    led_gpio_setup();
     gpio_set_level(LED_GPIO, 0);
     xTaskCreate(led_task, "led", 2048, NULL, 3, NULL);
 }
@@ -365,18 +370,16 @@ static esp_err_t led_post_handler(httpd_req_t *req)
         return ESP_FAIL;
     }
     s_flash_on = on;
-    if (s_client_on) {
-        gpio_set_level(LED_GPIO, s_flash_on ? 1 : 0);
-    }
+    led_gpio_setup();
+    led_apply();
     return led_get_handler(req);
 }
 
 static esp_err_t led_toggle_handler(httpd_req_t *req)
 {
     s_flash_on = s_flash_on ? 0 : 1;
-    if (s_client_on) {
-        gpio_set_level(LED_GPIO, s_flash_on ? 1 : 0);
-    }
+    led_gpio_setup();
+    led_apply();
     return led_get_handler(req);
 }
 
@@ -389,11 +392,13 @@ static esp_err_t client_handler(httpd_req_t *req)
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "need {\"on\":bool}");
         return ESP_FAIL;
     }
-    s_client_on = on;
-    if (on) {
+    /* Повторный {"on":true} не должен гасить уже включённый фонарик. */
+    if (on && !s_client_on) {
         s_flash_on = 0;
-        gpio_set_level(LED_GPIO, 0);
     }
+    s_client_on = on;
+    led_gpio_setup();
+    led_apply();
     httpd_resp_set_type(req, "application/json");
     char buf[48];
     snprintf(buf, sizeof(buf), "{\"ok\":true,\"on\":%s}\n", on ? "true" : "false");
@@ -459,6 +464,9 @@ static void cam_boot_task(void *arg)
 {
     (void)arg;
     fox_cam_init();
+    /* OV2640/LEDC могли сбить GPIO4 — снова отдаём его вспышке. */
+    led_gpio_setup();
+    led_apply();
     start_stream();
     vTaskDelete(NULL);
 }
