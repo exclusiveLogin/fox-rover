@@ -917,7 +917,9 @@ main {
   .login-error,
   .page--work .pult > *,
   .ota-chip__drop,
-  .video__overlay {
+  .video__overlay,
+  .settings > *,
+  .dash > * {
     animation: none !important;
   }
 }
@@ -1219,4 +1221,29 @@ main {
   overflow: auto;
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 12px;
+}
+
+/* ── dash/settings R ─────────────────────────────────── */
+
+.settings > *,
+.dash > * {
+  animation: rise-in 0.5s var(--ease) both;
+}
+
+.settings section,
+.dash__chart,
+.dash__log {
+  transition: box-shadow 0.28s var(--ease), border-color 0.28s var(--ease);
+}
+
+.settings .btn:focus-visible,
+.settings input:focus-visible,
+.settings select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.settings,
+.dash {
+  gap: 18px;
 }

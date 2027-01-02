@@ -30,4 +30,5 @@
 - Слайс 08: `/pult` F, шапка, чип OTA, host DoD зелёный. PR #36.
 - R08: только motion/отступы пульта, без новых органов. PR #37.
 - На Pi поставлены nodejs 20.19.2 и npm 9.2.0.
-- Слайс 09: `/dash` `/settings`, persist `/api/settings`, виджеты OTA. Host DoD зелёный.
+- Слайс 09: `/dash` `/settings`, persist `/api/settings`, виджеты OTA. Host DoD зелёный. PR #38.
+- R09: только motion dash/settings.
