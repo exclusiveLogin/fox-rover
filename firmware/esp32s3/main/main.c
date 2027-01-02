@@ -297,11 +297,13 @@ static httpd_handle_t start_http(void)
 /* старый плоский путь: nginx алиасит его на esp32s3/VERSION (совместимость 0.1.x) */
 #define PI_PROBE_URL "http://10.42.0.1:8080/firmware/VERSION"
 #define PI_PROBE_PERIOD_MS 30000
+#define PI_PROBE_RETRY_MS 5000
 
-/* Раз в 30 с дёргаем nginx Pi: успех = линк есть, сам запрос = синяя вспышка. */
+/* Проба бека Pi: сначала ждём IP, далее 30 с в норме и 5 с при ошибке. */
 static void pi_probe_task(void *arg)
 {
     (void)arg;
+    xEventGroupWaitBits(s_wifi_events, WIFI_CONNECTED_BIT, pdFALSE, pdTRUE, portMAX_DELAY);
     bool prev = false;
     while (1) {
         esp_http_client_config_t cfg = {
@@ -325,7 +327,7 @@ static void pi_probe_task(void *arg)
             prev = ok;
         }
 
-        vTaskDelay(pdMS_TO_TICKS(PI_PROBE_PERIOD_MS));
+        vTaskDelay(pdMS_TO_TICKS(ok ? PI_PROBE_PERIOD_MS : PI_PROBE_RETRY_MS));
     }
 }
 
