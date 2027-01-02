@@ -4,7 +4,8 @@ import { Shell } from './app/Shell';
 import About from './pages/About';
 import Login from './pages/Login';
 import Pult from './pages/Pult';
-import WorkStub from './pages/WorkStub';
+import Dash from './pages/Dash';
+import Settings from './pages/Settings';
 import { useEffect, useState } from 'react';
 import { fetchSession } from './app/session';
 
@@ -17,7 +18,7 @@ function HomeRedirect() {
   return <Navigate to={to} replace />;
 }
 
-/** Роутинг: login, ABOUT, пульт; dash/settings — каркас до 09. */
+/** Роутинг: login, ABOUT, пульт, dash, settings. */
 export default function App() {
   const { theme, toggle } = useTheme();
   return (
@@ -37,7 +38,7 @@ export default function App() {
         path="/dash"
         element={
           <Shell theme={theme} onToggle={toggle}>
-            <WorkStub title="Дашборд" />
+            <Dash />
           </Shell>
         }
       />
@@ -45,7 +46,7 @@ export default function App() {
         path="/settings"
         element={
           <Shell theme={theme} onToggle={toggle}>
-            <WorkStub title="Настройки" />
+            <Settings />
           </Shell>
         }
       />

@@ -77,3 +77,9 @@ node tools/dod/slice-r08.mjs
 ```
 
 Слайс R08: тот же пульт, скрины до/после в `.factory/goals/R08/screens/`.
+
+```
+node tools/dod/slice-09.mjs
+```
+
+Слайс 09: `/settings` save/reload, `/dash`, виджеты OTA.

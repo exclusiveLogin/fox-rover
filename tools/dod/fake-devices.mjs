@@ -43,6 +43,24 @@ createServer(async (req, res) => {
     json(res, devices());
     return;
   }
+  if (req.method === 'GET' && path.startsWith('/api/device/')) {
+    const id = path.split('/')[3];
+    const found = devices().devices.find((d) => d.id === id);
+    if (!found) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    json(res, {
+      ...found,
+      ip: '127.0.0.1',
+      partition: 'ota_0',
+      up_to_date: !found.must_upd,
+      firmware: { available: true, version: found.latest_version, size: 1 },
+      checked_at: null,
+    });
+    return;
+  }
   if (req.method === 'POST' && path === '/debug/must') {
     must = true;
     json(res, { ok: true, must });

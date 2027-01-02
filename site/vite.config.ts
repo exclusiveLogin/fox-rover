@@ -10,6 +10,7 @@ const piPaths = [
   '/api/session',
   '/api/login',
   '/api/logout',
+  '/api/settings',
   '/health',
   '/snapshot',
   '/telem',

@@ -21,6 +21,12 @@ import { Pca9685 } from '../infrastructure/i2c/pca9685.js';
 import type { I2cBus } from '../infrastructure/i2c/i2cBus.js';
 import { FakeI2cBus } from '../infrastructure/i2c/fakeI2cBus.js';
 import { createCamProxy } from '../infrastructure/cam/camProxy.js';
+import {
+  loadSettings,
+  mixerFromSettings,
+  saveSettings,
+  type DriveSettings,
+} from '../application/settings/settingsStore.js';
 import { createHttpServer } from '../presentation/http/createHttpServer.js';
 import { createWsHub, type WsHub } from '../presentation/ws/createWsHub.js';
 
@@ -85,6 +91,8 @@ export function createApp(config: PiConfig = loadEnv()): App {
   };
 
   const drive = new DriveService(fsm, cmd, log, startKeepalive);
+  let settings: DriveSettings = loadSettings();
+  drive.mixer = mixerFromSettings(settings);
   const sessions = createSessionStore();
   let i2c: I2cBus = new FakeI2cBus();
   let pca = new Pca9685(i2c, config.pcaAddr);
@@ -129,7 +137,13 @@ export function createApp(config: PiConfig = loadEnv()): App {
       return drive.estop();
     },
     getPan: () => ({ ...pan.getState(), fake: pan.fake }),
-    setPan: (deg, speed) => ({ ok: true, pan: pan.setPan(deg, speed) }),
+    setPan: (deg, speed) => ({ ok: true, pan: pan.setPan(deg, speed ?? settings.pan_speed) }),
+    getSettings: () => settings,
+    setSettings: (body) => {
+      settings = saveSettings({ ...settings, ...body } as DriveSettings);
+      drive.mixer = mixerFromSettings(settings);
+      return { ok: true, settings };
+    },
     cam,
     config,
     sessions,

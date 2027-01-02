@@ -40,6 +40,7 @@ robot/pi/dist-test/
 # Секреты пульта (образец — robot/pi/.env.example)
 .env
 robot/pi/.env
+robot/pi/settings.json
 
 # Прочее
 .DS_Store

@@ -1,0 +1,73 @@
+/**
+ * Настройки хода на Pi. Тема и масштаб стика живут в браузере.
+ * Файл рядом с пакетом, в git не кладём.
+ */
+
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { piPackageRoot } from '../../infrastructure/config/loadEnv.js';
+import { DEFAULT_MIXER, type MixerConfig } from '../../domain/drive/mixer.js';
+import { PAN_DEFAULT_SPEED, clampSpeed } from '../../domain/servo/pan.js';
+
+export type DriveSettings = {
+  expo: number;
+  deadzone: number;
+  limit: number;
+  pan_speed: number;
+  osd: boolean;
+  scene: Record<string, number>;
+  motion: Record<string, number>;
+  poi: Record<string, number>;
+};
+
+export const DEFAULT_SETTINGS: DriveSettings = {
+  expo: DEFAULT_MIXER.expo,
+  deadzone: DEFAULT_MIXER.deadzone,
+  limit: DEFAULT_MIXER.limit,
+  pan_speed: PAN_DEFAULT_SPEED,
+  osd: true,
+  scene: { canny_low: 40, canny_high: 120, interval_ms: 100 },
+  motion: { thresh: 25, min_area: 80 },
+  poi: { min_frames: 3, radius: 24 },
+};
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+export function normalizeSettings(raw: Partial<DriveSettings> | null | undefined): DriveSettings {
+  const src = raw ?? {};
+  return {
+    expo: clamp(Number(src.expo ?? DEFAULT_SETTINGS.expo), 0, 1),
+    deadzone: clamp(Number(src.deadzone ?? DEFAULT_SETTINGS.deadzone), 0, 0.9),
+    limit: clamp(Number(src.limit ?? DEFAULT_SETTINGS.limit), 0, 1),
+    pan_speed: clampSpeed(Number(src.pan_speed ?? DEFAULT_SETTINGS.pan_speed)),
+    osd: src.osd === undefined ? DEFAULT_SETTINGS.osd : Boolean(src.osd),
+    scene: { ...DEFAULT_SETTINGS.scene, ...(src.scene ?? {}) },
+    motion: { ...DEFAULT_SETTINGS.motion, ...(src.motion ?? {}) },
+    poi: { ...DEFAULT_SETTINGS.poi, ...(src.poi ?? {}) },
+  };
+}
+
+export function mixerFromSettings(s: DriveSettings): MixerConfig {
+  return { expo: s.expo, deadzone: s.deadzone, limit: s.limit };
+}
+
+export function settingsPath(): string {
+  return process.env.FOX_SETTINGS_PATH ?? resolve(piPackageRoot(), 'settings.json');
+}
+
+export function loadSettings(path = settingsPath()): DriveSettings {
+  if (!existsSync(path)) return { ...DEFAULT_SETTINGS, scene: { ...DEFAULT_SETTINGS.scene } };
+  try {
+    return normalizeSettings(JSON.parse(readFileSync(path, 'utf8')) as Partial<DriveSettings>);
+  } catch {
+    return normalizeSettings(null);
+  }
+}
+
+export function saveSettings(next: DriveSettings, path = settingsPath()): DriveSettings {
+  const clean = normalizeSettings(next);
+  writeFileSync(path, `${JSON.stringify(clean, null, 2)}\n`, 'utf8');
+  return clean;
+}

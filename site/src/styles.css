@@ -1180,3 +1180,43 @@ main {
 .pult {
   gap: 16px;
 }
+
+.settings,
+.dash {
+  padding: 16px clamp(12px, 4vw, 32px) 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings section,
+.dash__log {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+  max-width: 420px;
+}
+
+.expo-chart,
+.dash__chart {
+  width: 100%;
+  max-width: 640px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.dash__log {
+  max-height: 240px;
+  overflow: auto;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+}
