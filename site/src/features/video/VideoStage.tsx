@@ -15,6 +15,11 @@ type VideoStageProps = {
   showPhoto?: boolean;
   showLed?: boolean;
   sticks?: ReactNode;
+  /** Стики под сценой (когда оверлеем закрывают слишком много площади). */
+  sticksBelow?: ReactNode;
+  /** Ужать сцену, чтобы камера + стики влезли без вертикального скролла. */
+  compact?: boolean;
+  onStageBox?: (w: number, h: number) => void;
 };
 
 /** MJPEG /cam/stream, фото вместо потока, реконнект 3 с, вебка для CV. Стоп снимает src, чтобы оборвать MJPEG. dock — плитки CV под кадром. */
@@ -32,7 +37,21 @@ export function VideoStage({
   showPhoto = true,
   showLed = true,
   sticks,
+  sticksBelow,
+  compact = false,
+  onStageBox,
 }: VideoStageProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || !onStageBox) return;
+    const push = () => onStageBox(el.clientWidth, el.clientHeight);
+    push();
+    const ro = new ResizeObserver(push);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [onStageBox]);
+
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -167,8 +186,12 @@ export function VideoStage({
   const mediaClass = `video__img${baseOn ? '' : ' video__img--hide'}`;
 
   return (
-    <section className="video">
-      <div className="video__stage" style={{ ['--cv-gray' as string]: String(gray) }}>
+    <section className={`video${compact ? ' video--compact' : ''}`}>
+      <div
+        ref={stageRef}
+        className={`video__stage${compact ? ' video__stage--compact' : ''}`}
+        style={{ ['--cv-gray' as string]: String(gray) }}
+      >
         {webcam && webcamStream ? (
           <video ref={videoRef} className={mediaClass} muted playsInline />
         ) : streaming ? (
@@ -214,6 +237,7 @@ export function VideoStage({
         <OsdOverlay snap={snap} on={osdOn} motion={motionOsd} />
         {sticks}
       </div>
+      {sticksBelow ? <div className="pult__sticks-below">{sticksBelow}</div> : null}
       {dock}
       <div className="video__bar">
         {showStream ? (
