@@ -1,6 +1,6 @@
 /**
  * HTTP presentation.
- * GET /health; слайс 03: POST /drive {left,right,stop_mode} — сырой кадр на S3.
+ * GET /health; POST /drive; слайс 04: POST /link {up} и POST /estop.
  */
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -18,6 +18,8 @@ export type HttpDeps = {
   getHealth: () => HealthDto;
   getTelem?: () => TelemPayload | null;
   applyDrive?: (cmd: DriveRaw) => { ok: boolean; error?: string };
+  setLink?: (up: boolean) => { ok: boolean; state: string };
+  estop?: () => { ok: boolean; error?: string };
   log: Logger;
 };
 
@@ -77,6 +79,33 @@ export function createHttpServer(deps: HttpDeps): Server {
           deps.log.error(`POST /drive: ${msg}`);
           sendJson(res, 500, { ok: false, error: 'drive_failed' });
         });
+      return;
+    }
+
+    if (req.method === 'POST' && path === '/link' && deps.setLink) {
+      void readBody(req)
+        .then((raw) => {
+          let up = false;
+          try {
+            const body = raw ? (JSON.parse(raw) as { up?: boolean }) : {};
+            up = Boolean(body.up);
+          } catch {
+            sendJson(res, 400, { ok: false, error: 'bad_json' });
+            return;
+          }
+          sendJson(res, 200, deps.setLink!(up));
+        })
+        .catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          deps.log.error(`POST /link: ${msg}`);
+          sendJson(res, 500, { ok: false, error: 'link_failed' });
+        });
+      return;
+    }
+
+    if (req.method === 'POST' && path === '/estop' && deps.estop) {
+      const result = deps.estop();
+      sendJson(res, result.ok ? 200 : 503, result);
       return;
     }
 

@@ -21,6 +21,7 @@
 
 #include "drive.h"
 #include "led.h"
+#include "link_guard.h"
 #include "udp_link.h"
 
 #define TAG "fox_rover"
@@ -358,6 +359,7 @@ void app_main(void)
 
     led_init();
     drive_init();
+    link_guard_init();
 
     wifi_start();
     start_http();

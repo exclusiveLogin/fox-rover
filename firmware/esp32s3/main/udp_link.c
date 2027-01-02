@@ -16,6 +16,7 @@
 
 #include "drive.h"
 #include "led.h"
+#include "link_guard.h"
 #include "proto.h"
 
 static const char *TAG = "udp_link";
@@ -95,7 +96,8 @@ static void send_telem(void)
     wr_i16(p + 0, drive_left());
     wr_i16(p + 2, drive_right());
     p[4] = drive_stop_mode();
-    p[5] = drive_active() ? 0x04 : 0;
+    p[5] = (link_guard_trip() ? 0x01 : 0) | (link_guard_estopped() ? 0x02 : 0) |
+           (drive_active() ? 0x04 : 0);
     p[6] = (uint8_t)read_rssi();
     uint16_t heap_kb = (uint16_t)(esp_get_free_heap_size() / 1024);
     wr_u16(p + 8, heap_kb);
@@ -148,11 +150,21 @@ static void cmd_task(void *arg)
         if (fr.type == FX_DRIVE && fr.len >= 6) {
             int16_t left = rd_i16(fr.payload);
             int16_t right = rd_i16(fr.payload + 2);
-            drive_apply(left, right, fr.payload[4]);
+            link_guard_on_drive(left, right);
+            if (!link_guard_allows_motion()) {
+                drive_apply(0, 0, fr.payload[4]);
+            } else {
+                drive_apply(left, right, fr.payload[4]);
+            }
             if (fr.payload[5] & 0x01) {
                 led_set_client(true);
             }
-        } else if (fr.type != FX_DRIVE && fr.type != FX_KEEPALIVE && fr.type != FX_ESTOP) {
+        } else if (fr.type == FX_KEEPALIVE) {
+            link_guard_feed();
+        } else if (fr.type == FX_ESTOP) {
+            link_guard_feed();
+            link_guard_estop();
+        } else {
             s_rx_err++;
         }
     }
