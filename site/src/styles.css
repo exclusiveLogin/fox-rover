@@ -1293,6 +1293,20 @@ main {
   font-size: 12px;
 }
 
+.dash__scan {
+  width: min(320px, 100%);
+  height: auto;
+  background: #111;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.dash__lidar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 /* ── dash/settings R ─────────────────────────────────── */
 
 .settings > *,

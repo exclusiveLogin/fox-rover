@@ -21,6 +21,7 @@ import { Pca9685 } from '../infrastructure/i2c/pca9685.js';
 import type { I2cBus } from '../infrastructure/i2c/i2cBus.js';
 import { FakeI2cBus } from '../infrastructure/i2c/fakeI2cBus.js';
 import { createCamProxy } from '../infrastructure/cam/camProxy.js';
+import { LidarHub } from '../infrastructure/lidar/lidarHub.js';
 import {
   loadSettings,
   mixerFromSettings,
@@ -58,6 +59,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
   let hub: WsHub | null = null;
   let camTimer: ReturnType<typeof setInterval> | null = null;
   let camHost: string | null = null;
+  const lidar = new LidarHub(config, log);
 
   const cam = createCamProxy({
     config,
@@ -73,6 +75,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
       startedAt,
       pan: { ...pan.getState(), fake: pan.fake },
       cam: cam.status(),
+      lidar: lidar.view(),
     });
 
   const stopKeepalive = (): void => {
@@ -144,6 +147,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
       drive.mixer = mixerFromSettings(settings);
       return { ok: true, settings };
     },
+    setLidarLinear: (enabled) => ({ ok: true, linear: lidar.setLinearEnabled(enabled) }),
     cam,
     config,
     sessions,
@@ -174,6 +178,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
         await pan.home();
       }
 
+      lidar.start();
       await telem.start();
       const s3 = resolveS3Host({
         hostname: config.s3Hostname,
@@ -228,6 +233,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
     stop: async () => {
       drive.stopDemo();
       pan.stop();
+      lidar.stop();
       stopKeepalive();
       if (camTimer) clearInterval(camTimer);
       if (wsTimer) clearInterval(wsTimer);

@@ -43,6 +43,7 @@ export type HttpDeps = {
   setPan?: (deg: number, speed?: number) => { ok: boolean; error?: string; pan?: unknown };
   getSettings?: () => unknown;
   setSettings?: (body: Record<string, unknown>) => { ok: boolean; error?: string; settings?: unknown };
+  setLidarLinear?: (enabled: boolean) => { ok: boolean; linear?: unknown };
   cam?: CamProxy;
   config: PiConfig;
   sessions: SessionStore;
@@ -197,6 +198,30 @@ export function createHttpServer(deps: HttpDeps): Server {
             const msg = err instanceof Error ? err.message : String(err);
             deps.log.error(`POST /api/settings: ${msg}`);
             sendJson(res, 500, { ok: false, error: 'settings_failed' });
+          });
+        return;
+      }
+    }
+
+    if (path === '/api/lidar/linear' && deps.setLidarLinear) {
+      if (!authed(req)) {
+        deny(res);
+        return;
+      }
+      if (req.method === 'POST') {
+        void readBody(req)
+          .then((raw) => {
+            const body = parseJson(raw);
+            if (!body) {
+              sendJson(res, 400, { ok: false, error: 'bad_json' });
+              return;
+            }
+            sendJson(res, 200, deps.setLidarLinear!(Boolean(body.enabled)));
+          })
+          .catch((err: unknown) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            deps.log.error(`POST /api/lidar/linear: ${msg}`);
+            sendJson(res, 500, { ok: false, error: 'lidar_failed' });
           });
         return;
       }

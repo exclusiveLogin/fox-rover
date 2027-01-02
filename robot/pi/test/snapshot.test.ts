@@ -34,4 +34,6 @@ test('snapshot: OSD-поля на месте, CAM пустой без выдум
   assert.equal(snap.s3.uptime_s, null);
   assert.equal(snap.pan.deg, 90);
   assert.equal(snap.pan.fake, true);
+  assert.equal(snap.lidar.scan360.online, false);
+  assert.equal(snap.lidar.linear.enabled, false);
 });

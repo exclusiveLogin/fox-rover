@@ -7,6 +7,7 @@ import type { PanState } from '../../domain/servo/pan.js';
 import type { CamStatus } from '../../infrastructure/cam/camProxy.js';
 import type { S3LinkState } from '../telemetry/s3Link.js';
 import type { FsmState } from '../../domain/fsm/state.js';
+import type { LidarSnapshot } from '../../domain/lidar/types.js';
 
 export type SnapshotDto = {
   ok: true;
@@ -46,6 +47,12 @@ export type SnapshotDto = {
     moving: boolean;
     fake: boolean;
   };
+  lidar: LidarSnapshot;
+};
+
+const EMPTY_LIDAR: LidarSnapshot = {
+  scan360: { online: false, fake: false, rpm: null, hz: null, stamp_ms: null, points: [] },
+  linear: { online: false, fake: false, enabled: false, range_mm: null, stamp_ms: null },
 };
 
 export function getSnapshot(opts: {
@@ -55,6 +62,7 @@ export function getSnapshot(opts: {
   startedAt: number;
   pan: PanState & { fake: boolean };
   cam?: CamStatus;
+  lidar?: LidarSnapshot;
 }): SnapshotDto {
   const t = opts.link.telem;
   const hello = opts.link.hello;
@@ -98,5 +106,6 @@ export function getSnapshot(opts: {
       moving: opts.pan.moving,
       fake: opts.pan.fake,
     },
+    lidar: opts.lidar ?? EMPTY_LIDAR,
   };
 }

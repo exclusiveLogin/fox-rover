@@ -24,6 +24,21 @@ export type SnapshotView = {
   pan: { deg: number };
   link_guard_trip: boolean;
   estop: boolean;
+  lidar?: {
+    scan360: {
+      online: boolean;
+      fake: boolean;
+      rpm: number | null;
+      hz: number | null;
+      points: { angle_deg: number; range_mm: number }[];
+    };
+    linear: {
+      online: boolean;
+      fake: boolean;
+      enabled: boolean;
+      range_mm: number | null;
+    };
+  };
 };
 
 function dash(v: string | number | null | undefined): string {

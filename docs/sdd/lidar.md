@@ -10,7 +10,9 @@
 | 360 | скан: `{angle_deg, range_mm}[]`, stamp, hz | snapshot + WS |
 | Линейный | луч или линия: `range_mm` либо короткий массив | snapshot + WS |
 
-Модели, шина USB/UART и частота — после стенда.
+360: LDS01, USB CDC `/dev/ttyACM0`, 115200, пакет 22 байта как `exclusiveLogin/pylidar`.
+Угол по умолчанию реверс (`FOX_LIDAR_360_REVERSE=1`). Линейный TS01 — отдельный порт и тумблер.
+Нет устройства — `online=false`, сервис не падает. Хост без плат: `FOX_LIDAR_FAKE=1`.
 
 ## Порт
 
