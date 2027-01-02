@@ -3,6 +3,7 @@
  */
 
 import type { DriveOut } from '../drive/driveService.js';
+import type { PanState } from '../../domain/servo/pan.js';
 import type { S3LinkState } from '../telemetry/s3Link.js';
 import type { FsmState } from '../../domain/fsm/state.js';
 
@@ -37,6 +38,13 @@ export type SnapshotDto = {
   frame_age_ms: number | null;
   pi_uptime_s: number;
   pi_heap_kb: number;
+  pan: {
+    deg: number;
+    target: number;
+    speed: number;
+    moving: boolean;
+    fake: boolean;
+  };
 };
 
 export function getSnapshot(opts: {
@@ -44,6 +52,7 @@ export function getSnapshot(opts: {
   link: S3LinkState;
   drive: DriveOut;
   startedAt: number;
+  pan: PanState & { fake: boolean };
 }): SnapshotDto {
   const t = opts.link.telem;
   const hello = opts.link.hello;
@@ -80,5 +89,12 @@ export function getSnapshot(opts: {
     frame_age_ms: age,
     pi_uptime_s: Math.floor((Date.now() - opts.startedAt) / 1000),
     pi_heap_kb: Math.round(process.memoryUsage().heapUsed / 1024),
+    pan: {
+      deg: opts.pan.deg,
+      target: opts.pan.target,
+      speed: opts.pan.speed,
+      moving: opts.pan.moving,
+      fake: opts.pan.fake,
+    },
   };
 }

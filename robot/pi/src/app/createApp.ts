@@ -15,6 +15,11 @@ import { createLogger, type Logger } from '../infrastructure/log/logger.js';
 import { createCmdSend, type CmdSend } from '../infrastructure/udp/cmdSend.js';
 import { createTelemListen, type TelemListen } from '../infrastructure/udp/telemListen.js';
 import { createSessionStore } from '../application/auth/sessionStore.js';
+import { PanService } from '../application/pan/panService.js';
+import { openI2cBus } from '../infrastructure/i2c/openBus.js';
+import { Pca9685 } from '../infrastructure/i2c/pca9685.js';
+import type { I2cBus } from '../infrastructure/i2c/i2cBus.js';
+import { FakeI2cBus } from '../infrastructure/i2c/fakeI2cBus.js';
 import { createHttpServer } from '../presentation/http/createHttpServer.js';
 import { createWsHub, type WsHub } from '../presentation/ws/createWsHub.js';
 
@@ -51,6 +56,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
       link,
       drive: drive.getLast(),
       startedAt,
+      pan: { ...pan.getState(), fake: pan.fake },
     });
 
   const stopKeepalive = (): void => {
@@ -70,6 +76,9 @@ export function createApp(config: PiConfig = loadEnv()): App {
 
   const drive = new DriveService(fsm, cmd, log, startKeepalive);
   const sessions = createSessionStore();
+  let i2c: I2cBus = new FakeI2cBus();
+  let pca = new Pca9685(i2c, config.pcaAddr);
+  let pan = new PanService(pca, log, true);
 
   const setOperatorLink = (up: boolean): void => {
     if (up) {
@@ -109,6 +118,8 @@ export function createApp(config: PiConfig = loadEnv()): App {
       stopKeepalive();
       return drive.estop();
     },
+    getPan: () => ({ ...pan.getState(), fake: pan.fake }),
+    setPan: (deg, speed) => ({ ok: true, pan: pan.setPan(deg, speed) }),
     config,
     sessions,
     log,
@@ -121,6 +132,23 @@ export function createApp(config: PiConfig = loadEnv()): App {
     link,
     server,
     start: async () => {
+      i2c = await openI2cBus(config, log);
+      pca = new Pca9685(i2c, config.pcaAddr);
+      pan = new PanService(pca, log, i2c.fake);
+      try {
+        await pca.init();
+        await pan.home();
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        log.error(`pca init: ${msg} → fake`);
+        await i2c.close();
+        i2c = new FakeI2cBus();
+        pca = new Pca9685(i2c, config.pcaAddr);
+        pan = new PanService(pca, log, true);
+        await pca.init();
+        await pan.home();
+      }
+
       await telem.start();
       const s3 = resolveS3Host({
         hostname: config.s3Hostname,
@@ -157,10 +185,12 @@ export function createApp(config: PiConfig = loadEnv()): App {
     },
     stop: async () => {
       drive.stopDemo();
+      pan.stop();
       stopKeepalive();
       if (wsTimer) clearInterval(wsTimer);
       hub?.close();
       cmd.close();
+      await i2c.close();
       await telem.stop();
       await new Promise<void>((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));

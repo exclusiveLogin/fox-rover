@@ -53,3 +53,9 @@ node tools/dod/slice-06.mjs
 ```
 
 Слайс 06: `GET /snapshot` и WS `/ws`, поля OSD.
+
+```
+node tools/dod/slice-10.mjs
+```
+
+Слайс 10: `POST /pan {deg,speed}`, 401 без cookie, фейк I2C, скорость меняет время.

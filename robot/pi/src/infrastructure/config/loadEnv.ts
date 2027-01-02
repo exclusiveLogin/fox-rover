@@ -22,6 +22,9 @@ export type PiConfig = {
   camHttpPort: number;
   camStreamPort: number;
   camOtaUrl: string;
+  i2cBus: number;
+  i2cFake: boolean;
+  pcaAddr: number;
 };
 
 const DEFAULTS: PiConfig = {
@@ -39,6 +42,9 @@ const DEFAULTS: PiConfig = {
   camHttpPort: 80,
   camStreamPort: 81,
   camOtaUrl: 'http://10.42.0.1:8080/firmware/esp32cam/fox_rover_cam-ota.bin',
+  i2cBus: 1,
+  i2cFake: false,
+  pcaAddr: 0x40,
 };
 
 /** Корень пакета robot/pi (рядом с .env.example). */
@@ -103,5 +109,8 @@ export function loadEnv(options?: { envPath?: string; env?: NodeJS.ProcessEnv })
     camHttpPort: asInt(pick(merged, 'FOX_CAM_HTTP_PORT'), DEFAULTS.camHttpPort),
     camStreamPort: asInt(pick(merged, 'FOX_CAM_STREAM_PORT'), DEFAULTS.camStreamPort),
     camOtaUrl: pick(merged, 'FOX_CAM_OTA_URL') ?? DEFAULTS.camOtaUrl,
+    i2cBus: asInt(pick(merged, 'FOX_I2C_BUS'), DEFAULTS.i2cBus),
+    i2cFake: asBool(pick(merged, 'FOX_I2C_FAKE'), DEFAULTS.i2cFake),
+    pcaAddr: asInt(pick(merged, 'FOX_PCA_ADDR'), DEFAULTS.pcaAddr),
   };
 }

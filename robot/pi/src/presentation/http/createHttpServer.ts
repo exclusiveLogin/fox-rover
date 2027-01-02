@@ -38,6 +38,8 @@ export type HttpDeps = {
   demoStop?: () => { ok: boolean; error?: string };
   setLink?: (up: boolean) => { ok: boolean; state: string };
   estop?: () => { ok: boolean; error?: string };
+  getPan?: () => { deg: number; target: number; speed: number; moving: boolean; fake: boolean };
+  setPan?: (deg: number, speed?: number) => { ok: boolean; error?: string; pan?: unknown };
   config: PiConfig;
   sessions: SessionStore;
   log: Logger;
@@ -162,6 +164,11 @@ export function createHttpServer(deps: HttpDeps): Server {
       return;
     }
 
+    if (req.method === 'GET' && path === '/pan' && deps.getPan) {
+      sendJson(res, 200, { ok: true, pan: deps.getPan() });
+      return;
+    }
+
     const guarded = new Set([
       '/drive',
       '/stop',
@@ -171,6 +178,7 @@ export function createHttpServer(deps: HttpDeps): Server {
       '/demo/stop',
       '/estop',
       '/link',
+      '/pan',
     ]);
     if (guarded.has(path) && !authed(req)) {
       deny(res);
@@ -247,6 +255,26 @@ export function createHttpServer(deps: HttpDeps): Server {
         const result = deps.jog!(side, Number(body.dir ?? 1));
         sendJson(res, result.ok ? 200 : 503, result);
       });
+      return;
+    }
+
+    if (req.method === 'POST' && path === '/pan' && deps.setPan) {
+      void readBody(req)
+        .then((raw) => {
+          const body = parseJson(raw);
+          if (!body) {
+            sendJson(res, 400, { ok: false, error: 'bad_json' });
+            return;
+          }
+          const speed = body.speed === undefined ? undefined : Number(body.speed);
+          const result = deps.setPan!(Number(body.deg ?? 90), speed);
+          sendJson(res, result.ok ? 200 : 503, result);
+        })
+        .catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          deps.log.error(`POST /pan: ${msg}`);
+          sendJson(res, 500, { ok: false, error: 'pan_failed' });
+        });
       return;
     }
 
