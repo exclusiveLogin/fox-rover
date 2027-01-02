@@ -8,6 +8,7 @@
   --accent-ink: #fff6ee;
   --grid: rgba(20, 22, 26, 0.055);
   --shadow: 0 1px 0 rgba(20, 22, 26, 0.04), 0 12px 28px -18px rgba(20, 22, 26, 0.35);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* кицунэ */
   --moon-1: #ffe3c6;
@@ -78,7 +79,7 @@ body {
   font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   font-size: 16px;
   line-height: 1.55;
-  transition: background-color 0.25s ease, color 0.25s ease;
+  transition: background-color 0.45s var(--ease), color 0.45s var(--ease);
 }
 
 .page {
@@ -236,12 +237,20 @@ main {
   font-size: 15px;
   font-weight: 500;
   box-shadow: var(--shadow);
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.28s var(--ease), border-color 0.28s var(--ease), filter 0.28s var(--ease);
 }
 
 .btn:hover {
   transform: translateY(-1px);
   border-color: var(--accent);
+}
+
+.btn:focus-visible,
+.theme-toggle:focus-visible,
+.login-form input:focus-visible,
+.topbar__nav a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .btn--primary {
@@ -600,11 +609,11 @@ main {
   border-radius: 16px;
   background: var(--bg-elev);
   box-shadow: var(--shadow);
-  transition: transform 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.32s var(--ease), border-color 0.32s var(--ease), box-shadow 0.32s var(--ease);
 }
 
 .card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
 }
 
@@ -787,33 +796,104 @@ main {
 
 .login-form {
   display: grid;
-  gap: 12px;
-  max-width: 280px;
-  margin-top: 8px;
+  gap: 14px;
+  max-width: 300px;
+  margin-top: 10px;
 }
 
 .login-form label {
   display: grid;
-  gap: 6px;
+  gap: 7px;
   font-size: 14px;
   color: var(--ink-muted);
 }
 
 .login-form input {
-  padding: 10px 12px;
+  padding: 11px 13px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--bg-elev);
   color: var(--ink);
+  transition: border-color 0.28s var(--ease), box-shadow 0.28s var(--ease);
+}
+
+.login-form input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .login-error {
   color: var(--accent);
-  margin-top: 10px;
+  margin-top: 12px;
+  animation: rise-in 0.35s var(--ease) both;
 }
 
 .about-author {
-  padding: 0 clamp(16px, 5vw, 48px) 48px;
+  padding: 8px clamp(16px, 5vw, 48px) 56px;
+}
+
+.page--login .hero__copy,
+.page--about .hero__copy,
+.page--login .kitsune,
+.page--about .kitsune {
+  animation: rise-in 0.6s var(--ease) both;
+}
+
+.page--about .kitsune {
+  animation-delay: 0.06s;
+}
+
+.page--about .features,
+.page--about .stack,
+.page--about .about-author,
+.page--about .stats {
+  animation: rise-in 0.65s var(--ease) both;
+}
+
+.page--about .stats {
+  animation-delay: 0.08s;
+}
+
+.page--about .features {
+  animation-delay: 0.12s;
+}
+
+.page--about .stack {
+  animation-delay: 0.16s;
+}
+
+.page--about .about-author {
+  animation-delay: 0.2s;
+}
+
+.page--about .kitsune__tail {
+  animation-duration: 10.5s;
+}
+
+.page--about .kitsune__fox {
+  animation-duration: 11s;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 940px) {
+  .page--login .hero__copy,
+  .page--about .hero__copy {
+    padding-top: 4px;
+  }
+
+  .login-form {
+    max-width: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -825,7 +905,16 @@ main {
   .kitsune__tail,
   .kitsune__star,
   .kitsune__cloud,
-  .kitsune__ember {
+  .kitsune__ember,
+  .page--login .hero__copy,
+  .page--about .hero__copy,
+  .page--login .kitsune,
+  .page--about .kitsune,
+  .page--about .features,
+  .page--about .stack,
+  .page--about .about-author,
+  .page--about .stats,
+  .login-error {
     animation: none !important;
   }
 }

@@ -37,6 +37,12 @@ node tools/dod/slice-07.mjs
 Слайс 07: session/login, preview `/login` и `/about`, Playwright, скрины. Команды без cookie → 401.
 
 ```
+node tools/dod/slice-r07.mjs
+```
+
+Слайс R07: тот же сценарий login/ABOUT, скрины до/после в `.factory/goals/R07/screens/`.
+
+```
 node tools/dod/slice-05.mjs
 ```
 

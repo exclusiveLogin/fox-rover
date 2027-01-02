@@ -34,7 +34,7 @@ export default function About({ theme, onToggle }: { theme: Theme; onToggle: () 
   }, []);
 
   return (
-    <div className="page">
+    <div className="page page--about">
       <header className="topbar">
         <Link className="brand" to="/about" aria-label="fox-rover">
           <span className="brand__mark" aria-hidden="true">
