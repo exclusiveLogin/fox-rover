@@ -1824,3 +1824,73 @@ main {
     gap: 6px;
   }
 }
+
+/* ── пульт: аккордеон превью, стики под сценой, fullscreen ─────────────── */
+
+.cv-acc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cv-acc__toggle {
+  align-self: flex-start;
+}
+
+.pult__sticks-below .joysticks-overlay {
+  position: static;
+  inset: auto;
+  padding: 10px 0 4px;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.pult__sticks-below .stick-wrap {
+  align-items: center;
+}
+
+.video__stage--compact {
+  aspect-ratio: auto;
+  width: 100%;
+  height: min(36vh, 420px);
+  min-height: 160px;
+  max-height: none;
+}
+
+.pult__fs-btn {
+  margin-left: auto;
+}
+
+.pult--fs {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow: auto;
+  padding: 10px 14px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pult--fs .pult__btns,
+.pult--fs .pult__axes,
+.pult--fs .pult__row {
+  display: none;
+}
+
+.pult--fs .video {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.pult--fs .video__stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}

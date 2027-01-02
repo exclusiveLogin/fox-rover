@@ -49,6 +49,10 @@ function spanText(range: Span, digits = 2): string {
 export default function Pult() {
   const [snap, setSnap] = useState<SnapshotView | null>(null);
   const [wsOk, setWsOk] = useState(false);
+  const [cvOpen, setCvOpen] = useState(false);
+  const [fs, setFs] = useState(false);
+  const [stageBox, setStageBox] = useState({ w: 0, h: 0 });
+  const pultRef = useRef<HTMLElement | null>(null);
   const [osdOn, setOsdOn] = useState(true);
   const [mode, setMode] = useState<'dual' | 'single'>(() =>
     localStorage.getItem(MODE_KEY) === 'single' ? 'single' : 'dual',
@@ -267,6 +271,43 @@ export default function Pult() {
   const link = wsOk ? (snap?.s3.online ? 'S3 на связи' : 'WS есть, S3 молчит') : 'Подключение…';
   const showY = uiVisible(map, 'drive_y');
   const showX = uiVisible(map, 'drive_x');
+
+  /* Стики уходят под сцену, если оверлеем закрывают больше ~25% её площади. */
+  const STICKS_MAX_COVER = 0.25;
+  const stickPx = Math.round(120 * (scale / 100));
+  const stickCount =
+    (mode === 'dual' && showY ? 1 : 0) +
+    (uiVisible(map, 'pan_x') || uiVisible(map, 'pan_y') ? 1 : 0) +
+    (mode === 'single' ? (showX || showY ? 1 : 0) : showX ? 1 : 0);
+  const sticksArea = stickCount * stickPx * (stickPx + 22);
+  const cover = stageBox.w > 0 && stageBox.h > 0 ? sticksArea / (stageBox.w * stageBox.h) : 0;
+  const sticksBelow = cover > STICKS_MAX_COVER;
+
+  useEffect(() => {
+    const onFs = () => setFs(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  const exitFs = () => {
+    setFs(false);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  };
+
+  useEffect(() => {
+    if (!fs) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') exitFs();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fs]);
+
+  const enterFs = () => {
+    setFs(true);
+    void pultRef.current?.requestFullscreen?.().catch(() => undefined);
+  };
+
   const cv = useCvPanel({
     media,
     scene,
@@ -281,7 +322,7 @@ export default function Pult() {
     <div className={`joysticks-overlay${mode === 'single' ? ' joysticks-overlay--single' : ''}`}>
       {mode === 'dual' && showY ? (
         <Stick
-          overlay
+          overlay={!sticksBelow}
           label="газ"
           axis="y"
           x={0}
@@ -292,7 +333,7 @@ export default function Pult() {
       ) : null}
       {uiVisible(map, 'pan_x') || uiVisible(map, 'pan_y') ? (
         <Stick
-          overlay
+          overlay={!sticksBelow}
           label="подвес"
           axis="xy"
           x={gimbalX}
@@ -308,7 +349,7 @@ export default function Pult() {
       )}
       {(mode === 'single' ? showX || showY : showX) ? (
         <Stick
-          overlay
+          overlay={!sticksBelow}
           label={mode === 'single' ? 'XY' : 'руль'}
           axis={mode === 'single' ? 'xy' : 'x'}
           x={stickX}
@@ -325,13 +366,36 @@ export default function Pult() {
     </div>
   );
 
+  const cvAcc = (
+    <div className="cv-acc">
+      <button
+        type="button"
+        className="btn cv-acc__toggle"
+        aria-expanded={cvOpen}
+        aria-controls="cv-acc-body"
+        onClick={() => setCvOpen((v) => !v)}
+      >
+        {cvOpen ? '▾ Превью CV' : '▸ Превью CV'}
+      </button>
+      {cvOpen ? cv.dock : null}
+    </div>
+  );
+
   return (
-    <main className="pult">
+    <main className={`pult${fs ? ' pult--fs' : ''}`} ref={pultRef}>
       <div className="pult__status">
         {link}
         {snap?.estop ? ' · ESTOP' : ''}
         {snap?.cam.online ? ' · CAM онлайн' : ' · CAM офлайн'}
         {pad.connected ? ' · пад' : ''}
+        <button
+          type="button"
+          className="btn pult__fs-btn"
+          aria-label={fs ? 'выйти из полноэкранного режима' : 'полноэкранный режим'}
+          onClick={fs ? exitFs : enterFs}
+        >
+          {fs ? '⤢ выйти' : '⛶ во весь экран'}
+        </button>
       </div>
       <VideoStage
         snap={snap}
@@ -344,14 +408,17 @@ export default function Pult() {
         showPhoto={uiVisible(map, 'cam_photo')}
         showLed={uiVisible(map, 'cam_led')}
         onMedia={setMedia}
-        sticks={overlay}
+        sticks={sticksBelow ? null : overlay}
+        sticksBelow={sticksBelow ? overlay : null}
+        compact={sticksBelow}
+        onStageBox={(w, h) => setStageBox((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))}
         overlay={
           <>
             {cv.overlay}
             <PanScales x={snap?.pan.x ?? panX} y={snap?.pan.y ?? panY} />
           </>
         }
-        dock={cv.dock}
+        dock={cvAcc}
       />
       {uiVisible(map, 'webcam') ? (
         <div className="pult__row">
