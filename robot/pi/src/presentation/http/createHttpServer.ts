@@ -117,6 +117,35 @@ export function createHttpServer(deps: HttpDeps): Server {
     sendJson(res, 401, { ok: false, error: 'auth' });
   };
 
+  const denyControl = (res: ServerResponse): void => {
+    sendJson(res, 403, { ok: false, error: 'not_control' });
+  };
+
+  const rankValue = (r: string | null | undefined): number =>
+    r === 'admin' ? 2 : r === 'user' ? 1 : 0;
+
+  /** Состояние управления для текущей сессии: control | view. */
+  const controlInfo = (req: IncomingMessage) => {
+    const id = sessionId(req);
+    const cur = deps.sessions.control();
+    const meRank = deps.sessions.rank(id);
+    return {
+      ok: true,
+      users: deps.sessions.count(),
+      mode: cur && cur.id === id ? 'control' : 'view',
+      rank: meRank ?? null,
+      owner_rank: cur ? cur.rank : null,
+      can_take: Boolean(meRank && cur && cur.id !== id && rankValue(meRank) >= rankValue(cur.rank)),
+    };
+  };
+
+  const isOwner = (req: IncomingMessage): boolean => {
+    const id = sessionId(req);
+    if (!id || !deps.sessions.has(id)) return false;
+    const cur = deps.sessions.control();
+    return Boolean(cur && cur.id === id);
+  };
+
   return createServer((req: IncomingMessage, res: ServerResponse) => {
     const url = req.url ?? '/';
     const path = url.split('?')[0];
@@ -152,7 +181,7 @@ export function createHttpServer(deps: HttpDeps): Server {
               return;
             }
           }
-          const id = deps.sessions.create();
+          const id = deps.sessions.create(trusted ? 'user' : 'admin');
           sendJson(res, 200, { ok: true, trusted }, { 'set-cookie': cookieHeader(id) });
         })
         .catch((err: unknown) => {
@@ -166,6 +195,55 @@ export function createHttpServer(deps: HttpDeps): Server {
     if (req.method === 'POST' && path === '/api/logout') {
       deps.sessions.drop(sessionId(req));
       sendJson(res, 200, { ok: true }, { 'set-cookie': `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0` });
+      return;
+    }
+
+    if (req.method === 'GET' && path === '/api/control') {
+      if (!authed(req)) {
+        deny(res);
+        return;
+      }
+      sendJson(res, 200, controlInfo(req));
+      return;
+    }
+
+    if (req.method === 'POST' && path === '/api/control/take') {
+      if (!authed(req)) {
+        deny(res);
+        return;
+      }
+      if (!deps.sessions.take(sessionId(req))) {
+        sendJson(res, 403, { ...controlInfo(req), ok: false, error: 'control_denied' });
+        return;
+      }
+      sendJson(res, 200, controlInfo(req));
+      return;
+    }
+
+    /* Управление отдаём только владельцу: наблюдатель (view) команды не шлёт. */
+    const mutatingPaths = new Set([
+      '/drive',
+      '/stop',
+      '/stop-mode',
+      '/jog',
+      '/demo/start',
+      '/demo/stop',
+      '/estop',
+      '/link',
+      '/pan',
+      '/api/settings',
+      '/api/lidar/linear',
+      '/cam/led',
+      '/cam/led/toggle',
+    ]);
+    const getAllowed = new Set(['/drive', '/pan', '/cam/led']);
+    if (
+      mutatingPaths.has(path) &&
+      !(getAllowed.has(path) && req.method === 'GET') &&
+      authed(req) &&
+      !isOwner(req)
+    ) {
+      denyControl(res);
       return;
     }
 
