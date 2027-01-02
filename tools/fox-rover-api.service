@@ -1,0 +1,16 @@
+[Unit]
+Description=fox-rover: мозг Pi (API/WS/UDP :8100)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/fox/fox-rover/robot/pi
+ExecStart=/usr/bin/node dist/index.js
+Restart=always
+RestartSec=3
+# root: доступ к /dev/i2c-*, /dev/ttyACM*, /etc/… и портам; как esp-status
+User=root
+
+[Install]
+WantedBy=multi-user.target
