@@ -32,7 +32,7 @@ export default function Login({ theme, onToggle }: { theme: Theme; onToggle: () 
   };
 
   return (
-    <div className="page">
+    <div className="page page--login">
       <header className="topbar">
         <Link className="brand" to="/login" aria-label="fox-rover">
           <span className="brand__mark" aria-hidden="true">
