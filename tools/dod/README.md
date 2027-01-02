@@ -101,3 +101,9 @@ node tools/dod/slice-r12.mjs
 ```
 
 Слайс R12: CV overlay/плитки, скрины до/после.
+
+```
+node tools/dod/slice-14.mjs
+```
+
+Слайс 14: фейк лидаров, скан на `/dash`, тумблер TS01.

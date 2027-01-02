@@ -26,6 +26,13 @@ export type PiConfig = {
   i2cBus: number;
   i2cFake: boolean;
   pcaAddr: number;
+  lidarFake: boolean;
+  lidar360Path: string;
+  lidar360Baud: number;
+  lidar360Reverse: boolean;
+  lidarLinearPath: string;
+  lidarLinearBaud: number;
+  lidarLinearDefault: boolean;
 };
 
 const DEFAULTS: PiConfig = {
@@ -47,6 +54,13 @@ const DEFAULTS: PiConfig = {
   i2cBus: 1,
   i2cFake: false,
   pcaAddr: 0x40,
+  lidarFake: false,
+  lidar360Path: '/dev/ttyACM0',
+  lidar360Baud: 115200,
+  lidar360Reverse: true,
+  lidarLinearPath: '',
+  lidarLinearBaud: 115200,
+  lidarLinearDefault: false,
 };
 
 /** Корень пакета robot/pi (рядом с .env.example). */
@@ -115,5 +129,12 @@ export function loadEnv(options?: { envPath?: string; env?: NodeJS.ProcessEnv })
     i2cBus: asInt(pick(merged, 'FOX_I2C_BUS'), DEFAULTS.i2cBus),
     i2cFake: asBool(pick(merged, 'FOX_I2C_FAKE'), DEFAULTS.i2cFake),
     pcaAddr: asInt(pick(merged, 'FOX_PCA_ADDR'), DEFAULTS.pcaAddr),
+    lidarFake: asBool(pick(merged, 'FOX_LIDAR_FAKE'), DEFAULTS.lidarFake),
+    lidar360Path: pick(merged, 'FOX_LIDAR_360') ?? DEFAULTS.lidar360Path,
+    lidar360Baud: asInt(pick(merged, 'FOX_LIDAR_360_BAUD'), DEFAULTS.lidar360Baud),
+    lidar360Reverse: asBool(pick(merged, 'FOX_LIDAR_360_REVERSE'), DEFAULTS.lidar360Reverse),
+    lidarLinearPath: pick(merged, 'FOX_LIDAR_LINEAR') ?? DEFAULTS.lidarLinearPath,
+    lidarLinearBaud: asInt(pick(merged, 'FOX_LIDAR_LINEAR_BAUD'), DEFAULTS.lidarLinearBaud),
+    lidarLinearDefault: asBool(pick(merged, 'FOX_LIDAR_LINEAR_ENABLE'), DEFAULTS.lidarLinearDefault),
   };
 }
