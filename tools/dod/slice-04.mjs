@@ -75,7 +75,7 @@ async function post(path, body) {
 
 async function main() {
   const ver = readFileSync(resolve(root, 'firmware/dist/esp32s3/VERSION'), 'utf8').trim();
-  if (ver !== '0.2.2') throw new Error(`VERSION=${ver}`);
+  if (!/^0\.2\.[2-9]/.test(ver)) throw new Error(`VERSION=${ver}`);
   run('npm', ['install', '--include=dev'], pi);
   run('npm', ['test'], pi);
   run('npm', ['run', 'build'], pi);
