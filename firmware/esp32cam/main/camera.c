@@ -15,6 +15,11 @@
 
 #define TAG "fox_cam_eye"
 
+/* Пауза между кадрами MJPEG: отдаёт процесс управляющему httpd :80. */
+#ifndef CAM_STREAM_INTERVAL_MS
+#define CAM_STREAM_INTERVAL_MS 40
+#endif
+
 #define CAM_PIN_PWDN 32
 #define CAM_PIN_RESET -1
 #define CAM_PIN_XCLK 0
@@ -159,6 +164,11 @@ esp_err_t cam_stream_handler(httpd_req_t *req)
         }
         esp_camera_fb_return(fb);
         /* send fail = Pi закрыл :81 или сеть моргнула; Wi-Fi recovery смотрит пробу. */
+        /* Отдаём процесс: без паузы цикл потока съедает ядро, и управляющий
+         * httpd :80 (LED/фото/версия) перестаёт отвечать — соединения рвутся. */
+        if (res == ESP_OK) {
+            vTaskDelay(pdMS_TO_TICKS(CAM_STREAM_INTERVAL_MS));
+        }
     }
     s_streaming = 0;
     httpd_resp_send_chunk(req, NULL, 0);
