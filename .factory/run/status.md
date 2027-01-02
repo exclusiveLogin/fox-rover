@@ -4,8 +4,8 @@
 |---|---|---|---|---|
 | 02 | готов | закрыт | https://github.com/exclusiveLogin/fox-rover/pull/23 | live 0.1.2, SSH нет |
 | 03 | готов | закрыт | https://github.com/exclusiveLogin/fox-rover/pull/24 | осциллограф позже |
-| 04 | готов | закрыт | готовится | live S3 старый |
-| 05 | ждёт 04 | — | — | — |
+| 04 | готов | закрыт | https://github.com/exclusiveLogin/fox-rover/pull/25 | live S3 старый |
+| 05 | готов | закрыт | готовится | — |
 | 06 | ждёт 05 | — | — | — |
 
-Текущий шаг: бриф и код слайса 02.
+Текущий шаг: PR слайса 05, затем 06.

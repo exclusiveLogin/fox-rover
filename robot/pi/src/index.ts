@@ -1,6 +1,6 @@
 /**
  * Точка входа сервиса Raspberry Pi.
- * Слайс 02: каркас + приём HELLO/TELEM.
+ * Слайс 05: микшер, команды хода, keepalive.
  */
 
 import { createApp } from './app/createApp.js';
