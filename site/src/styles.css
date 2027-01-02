@@ -2027,3 +2027,89 @@ main {
 .pi-ka--wait .pi-ka__dot {
   background: #ffd27a;
 }
+
+/* ── контроль управления: чип в шапке + muted для заблокированного ───── */
+
+.ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.ctl__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+
+.ctl--ok {
+  color: var(--ink);
+  border-color: color-mix(in srgb, #4cd964 45%, var(--line));
+}
+
+.ctl--ok .ctl__dot {
+  background: #4cd964;
+  box-shadow: 0 0 0 2px rgba(76, 217, 100, 0.25);
+}
+
+.ctl--warn {
+  color: #ffd27a;
+  border-color: color-mix(in srgb, #ffd27a 55%, var(--line));
+}
+
+.ctl--warn .ctl__dot {
+  background: #ffd27a;
+  box-shadow: 0 0 0 2px rgba(255, 210, 122, 0.25);
+}
+
+.ctl--view {
+  color: #ff8a8a;
+  border-color: #a32020;
+}
+
+.ctl--view .ctl__dot {
+  background: #ff8a8a;
+  box-shadow: 0 0 0 2px rgba(255, 138, 138, 0.25);
+}
+
+.ctl__take {
+  margin-left: 2px;
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ctl__take:hover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.muted {
+  opacity: 0.5;
+}
+
+.muted input,
+.muted select,
+.muted textarea,
+.muted button {
+  pointer-events: none;
+}
+
+.settings__locked {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, #ffd27a 55%, var(--line));
+  border-radius: 8px;
+  color: #ffd27a;
+  font-size: 13px;
+}

@@ -6,6 +6,7 @@ import { DEFAULT_PREVIEW, previewMix, type MixerPreviewCfg } from '../features/p
 import { VideoStage } from '../features/video/VideoStage';
 import type { SnapshotView } from '../features/osd/OsdOverlay';
 import { useCvPanel } from '../features/cv/CvPanel';
+import { useControl } from '../app/control';
 import { useGamepad } from '../features/gamepad/useGamepad';
 import {
   axisFromKeys,
@@ -52,6 +53,8 @@ export default function Pult() {
   const [cvOpen, setCvOpen] = useState(false);
   const [fs, setFs] = useState(false);
   const [stageBox, setStageBox] = useState({ w: 0, h: 0 });
+  const ctl = useControl();
+  const locked = ctl.loaded && ctl.mode !== 'control';
   const pultRef = useRef<HTMLElement | null>(null);
   const [osdOn, setOsdOn] = useState(true);
   const [mode, setMode] = useState<'dual' | 'single'>(() =>
@@ -388,6 +391,7 @@ export default function Pult() {
         {snap?.estop ? ' · ESTOP' : ''}
         {snap?.cam.online ? ' · CAM онлайн' : ' · CAM офлайн'}
         {pad.connected ? ' · пад' : ''}
+        {locked ? ' · наблюдение (без управления)' : ''}
         <button
           type="button"
           className="btn pult__fs-btn"
@@ -408,9 +412,9 @@ export default function Pult() {
         showPhoto={uiVisible(map, 'cam_photo')}
         showLed={uiVisible(map, 'cam_led')}
         onMedia={setMedia}
-        sticks={sticksBelow ? null : overlay}
-        sticksBelow={sticksBelow ? overlay : null}
-        compact={sticksBelow}
+        sticks={locked || sticksBelow ? null : overlay}
+        sticksBelow={!locked && sticksBelow ? overlay : null}
+        compact={!locked && sticksBelow}
         onStageBox={(w, h) => setStageBox((prev) => (prev.w === w && prev.h === h ? prev : { w, h }))}
         overlay={
           <>
@@ -457,7 +461,7 @@ export default function Pult() {
           />
         </label>
       </div>
-      <div className="pult__axes">
+      <div className={`pult__axes${locked ? ' muted' : ''}`}>
         <div>
           Y {mix.y.raw.toFixed(2)} → {mix.y.expo.toFixed(2)}
         </div>
@@ -492,7 +496,7 @@ export default function Pult() {
           <i style={{ width: `${Math.min(100, Math.abs(snap?.drive.right ?? 0) / 10)}%` }} />
         </div>
       </div>
-      <div className="pult__btns">
+      <div className={`pult__btns${locked ? ' muted' : ''}`}>
         <button type="button" className="btn" onClick={() => void apiPost('/jog', { side: 'left', dir: 1 })}>
           Jog L+
         </button>

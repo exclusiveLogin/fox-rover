@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { apiJson, apiPost } from '../app/api';
+import { useControl } from '../app/control';
 import { MixerPanel } from '../features/settings/MixerPanel';
 
 type DriveSettings = {
@@ -65,20 +66,28 @@ export default function Settings() {
 
   if (!draft) return <main className="settings">загрузка…</main>;
 
+  const ctl = useControl();
+  const locked = ctl.loaded && ctl.mode !== 'control';
+
   const setNum = (key: keyof DriveSettings, value: number) => {
     setDraft({ ...draft, [key]: value });
   };
 
   return (
-    <main className="settings">
+    <main className={`settings${locked ? ' muted' : ''}`}>
       <h1 className="hero__title">Настройки</h1>
+      {locked ? (
+        <p className="settings__locked">
+          Наблюдение: настройки, уходящие на Pi, заблокированы. Доступны только локальные (тема, масштаб стиков, карта вводов).
+        </p>
+      ) : null}
       <p className="hero__lead">
         <Link to="/settings/map">Назначения вводов</Link>
         {' · '}
         <Link to="/devices">Устройства и обновления</Link>
       </p>
       {dirty ? (
-        <button type="button" className="btn btn--primary" onClick={() => void save()}>
+        <button type="button" className="btn btn--primary" disabled={locked} onClick={() => void save()}>
           Сохранить
         </button>
       ) : null}
