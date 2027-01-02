@@ -14,6 +14,7 @@
 #include "esp_wifi.h"
 #include "driver/gpio.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
 #include "freertos/task.h"
 #include "lwip/inet.h"
 #include "lwip/sockets.h"
@@ -29,7 +30,13 @@
 #define PI_PROBE_URL "http://10.42.0.1:8080/firmware/esp32cam/VERSION"
 #define PI_PROBE_PERIOD_MS 30000
 #define PI_PROBE_RETRY_MS 5000
+#define PI_PROBE_FAIL_RECONNECT 6 /* ~30 с глухих проб → переподключить STA */
+#define WIFI_RECONNECT_REBOOT 10  /* 10 реконнектов без успеха → ребут */
+#define WIFI_RECOVER_WAIT_MS 15000
 #define UDP_PORT 5000
+
+static int s_probe_fails = 0;
+static int s_wifi_recovers = 0;
 
 static EventGroupHandle_t s_wifi_events;
 
@@ -179,6 +186,7 @@ static volatile int s_ota_active = 0;
 static volatile int s_ota_read = 0;
 static volatile int s_ota_total = -1;
 static volatile int s_ota_phase = 0; /* 0 idle, 1 download, 2 rebooting */
+static httpd_handle_t s_stream_httpd = NULL;
 
 typedef struct {
     char url[256];
@@ -193,6 +201,13 @@ static void ota_task(void *arg)
     s_ota_total = -1;
     led_activity();
     ESP_LOGI(TAG, "ota: start %s", a->url);
+
+    /* Стрим и OV2640 держат DMA. Запись flash на живой камере роняет плату. */
+    if (s_stream_httpd) {
+        httpd_stop(s_stream_httpd);
+        s_stream_httpd = NULL;
+    }
+    cam_release();
 
     esp_http_client_config_t http = {
         .url = a->url,
@@ -450,6 +465,7 @@ static void start_stream(void)
         ESP_LOGE(TAG, "http: :81 start failed: %s", esp_err_to_name(err));
         return;
     }
+    s_stream_httpd = srv;
     httpd_uri_t stream = {.uri = "/", .method = HTTP_GET, .handler = cam_stream_handler};
     err = httpd_register_uri_handler(srv, &stream);
     if (err != ESP_OK) {
@@ -473,12 +489,31 @@ static void cam_boot_task(void *arg)
 
 /* ── индикация и проба Pi ──────────────────────────────────────────── */
 
+/* STA может остаться associated, но unicast от Pi уже не принимать. */
+static void wifi_recover(void)
+{
+    xEventGroupClearBits(s_wifi_events, WIFI_CONNECTED_BIT);
+    ESP_LOGW(TAG, "wifi: recover reconnect %d/%d", s_wifi_recovers, WIFI_RECONNECT_REBOOT);
+    if (esp_wifi_disconnect() != ESP_OK) {
+        esp_wifi_connect();
+    }
+    xEventGroupWaitBits(s_wifi_events, WIFI_CONNECTED_BIT, pdFALSE, pdTRUE,
+                        pdMS_TO_TICKS(WIFI_RECOVER_WAIT_MS));
+}
+
 static void pi_probe_task(void *arg)
 {
     (void)arg;
     xEventGroupWaitBits(s_wifi_events, WIFI_CONNECTED_BIT, pdFALSE, pdTRUE, portMAX_DELAY);
     bool prev = false;
     while (1) {
+        /* Кадры считаем только пока Pi держит :81. Обрыв send — обычный стоп стрима. */
+        if (!s_ota_active && cam_streaming() && cam_frame_fails() >= CAM_FRAME_FAIL_REBOOT) {
+            ESP_LOGE(TAG, "camera: %d frame fails, reboot", cam_frame_fails());
+            vTaskDelay(pdMS_TO_TICKS(200));
+            esp_restart();
+        }
+
         esp_http_client_config_t cfg = {
             .url = PI_PROBE_URL,
             .timeout_ms = 3000,
@@ -498,6 +533,25 @@ static void pi_probe_task(void *arg)
         if (ok != prev) {
             ESP_LOGI(TAG, "pi probe: %s (status %d)", ok ? "ok" : "fail", status);
             prev = ok;
+        }
+
+        if (ok) {
+            s_probe_fails = 0;
+            s_wifi_recovers = 0;
+        } else if (!s_ota_active) {
+            s_probe_fails++;
+            ESP_LOGW(TAG, "pi probe fail %d/%d recover=%d",
+                     s_probe_fails, PI_PROBE_FAIL_RECONNECT, s_wifi_recovers);
+            if (s_probe_fails >= PI_PROBE_FAIL_RECONNECT) {
+                s_probe_fails = 0;
+                s_wifi_recovers++;
+                if (s_wifi_recovers >= WIFI_RECONNECT_REBOOT) {
+                    ESP_LOGE(TAG, "wifi: %d recovers failed, reboot", s_wifi_recovers);
+                    vTaskDelay(pdMS_TO_TICKS(200));
+                    esp_restart();
+                }
+                wifi_recover();
+            }
         }
 
         vTaskDelay(pdMS_TO_TICKS(ok ? PI_PROBE_PERIOD_MS : PI_PROBE_RETRY_MS));
