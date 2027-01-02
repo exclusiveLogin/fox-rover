@@ -25,6 +25,7 @@
 - `docker.service` — enabled; контейнер `fox-rover-site` с политикой `unless-stopped`
 - `uap0.service` — enabled; создаёт `uap0` до старта NetworkManager, профиль `rover-ap` поднимается автоматически
 - `tailscaled.service` — enabled; узлы в tailnet: `foxpi` = 100.96.82.65, host `home-pc` = 100.111.90.93
+- `fox-rover-api.service` — enabled (root, `tools/fox-rover-api.service`): `node dist/index.js` в `~/fox-rover/robot/pi`. Без него nginx отдаёт 502 на `/api/session` и войти на сайт (в т.ч. по Tailscale) нельзя.
 
 ## Обновление сайта
 
