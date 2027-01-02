@@ -111,7 +111,12 @@ export function createHttpServer(deps: HttpDeps): Server {
       localIps,
     });
 
-  const authed = (req: IncomingMessage): boolean => deps.sessions.has(sessionId(req));
+  const authed = (req: IncomingMessage): boolean => {
+    const id = sessionId(req);
+    if (!deps.sessions.has(id)) return false;
+    deps.sessions.touch(id);
+    return true;
+  };
 
   const deny = (res: ServerResponse): void => {
     sendJson(res, 401, { ok: false, error: 'auth' });

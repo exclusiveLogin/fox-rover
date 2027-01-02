@@ -25,3 +25,15 @@ test('control: без сессий владельца нет', () => {
   assert.equal(s.control(), null);
   assert.equal(s.take('nope'), false);
 });
+
+test('control: заброшенная сессия истекает и не держит управление', async () => {
+  const s = createSessionStore(40);
+  const a = s.create('admin');
+  assert.equal(s.control()?.id, a);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(s.control(), null, 'протухшая сессия не владелец');
+  assert.equal(s.count(), 0);
+  const b = s.create('user');
+  s.touch(b);
+  assert.equal(s.control()?.id, b);
+});
