@@ -119,3 +119,9 @@ node tools/dod/slice-16.mjs
 ```
 
 Слайс 16: `/settings/map`, hide UI, возврат кнопки.
+
+```
+node tools/dod/slice-r16.mjs
+```
+
+Слайс R16: `/settings/map`, скрины до/после.

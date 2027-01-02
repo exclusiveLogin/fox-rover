@@ -923,7 +923,8 @@ main {
   .ota-chip__drop,
   .video__overlay,
   .settings > *,
-  .dash > * {
+  .dash > *,
+  .map > * {
     animation: none !important;
   }
 }
@@ -1324,6 +1325,30 @@ main {
 .map__table input:not([type='checkbox']) {
   width: 100%;
   max-width: 140px;
+}
+
+/* ── карта вводов R ──────────────────────────────────── */
+
+.map > * {
+  animation: rise-in 0.5s var(--ease) both;
+}
+
+.map__table tr {
+  transition: background-color 0.22s var(--ease);
+}
+
+.map__table tbody tr:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.map__table input:focus-visible,
+.map .btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.map {
+  gap: 18px;
 }
 
 /* ── dash/settings R ─────────────────────────────────── */
