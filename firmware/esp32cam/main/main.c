@@ -13,6 +13,8 @@
 #include "esp_system.h"
 #include "esp_wifi.h"
 #include "driver/gpio.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "lwip/inet.h"
 #include "lwip/sockets.h"
 #include "nvs_flash.h"
@@ -404,7 +406,11 @@ static httpd_handle_t start_http(void)
     cfg.lru_purge_enable = true;
     cfg.max_uri_handlers = 12;
     httpd_handle_t srv = NULL;
-    ESP_ERROR_CHECK(httpd_start(&srv, &cfg));
+    esp_err_t err = httpd_start(&srv, &cfg);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "http: :80 start failed: %s", esp_err_to_name(err));
+        return NULL;
+    }
 
     httpd_uri_t version = {.uri = "/api/version", .method = HTTP_GET, .handler = version_handler};
     httpd_uri_t ota = {.uri = "/api/ota", .method = HTTP_POST, .handler = ota_handler};
@@ -434,10 +440,27 @@ static void start_stream(void)
     cfg.ctrl_port = 32769;
     cfg.lru_purge_enable = true;
     httpd_handle_t srv = NULL;
-    ESP_ERROR_CHECK(httpd_start(&srv, &cfg));
+    esp_err_t err = httpd_start(&srv, &cfg);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "http: :81 start failed: %s", esp_err_to_name(err));
+        return;
+    }
     httpd_uri_t stream = {.uri = "/", .method = HTTP_GET, .handler = cam_stream_handler};
-    ESP_ERROR_CHECK(httpd_register_uri_handler(srv, &stream));
+    err = httpd_register_uri_handler(srv, &stream);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "http: :81 register failed: %s", esp_err_to_name(err));
+        return;
+    }
     ESP_LOGI(TAG, "http: :81 MJPEG /");
+}
+
+/* Камера на отдельной задаче: init OV2640 не должен рвать boot и откат OTA. */
+static void cam_boot_task(void *arg)
+{
+    (void)arg;
+    fox_cam_init();
+    start_stream();
+    vTaskDelete(NULL);
 }
 
 /* ── индикация и проба Pi ──────────────────────────────────────────── */
@@ -529,10 +552,9 @@ void app_main(void)
              running ? running->label : "?", app->idf_ver);
 
     led_init();
-    fox_cam_init();
     wifi_start();
     start_http();
-    start_stream();
+    xTaskCreate(cam_boot_task, "cam_boot", 8192, NULL, 5, NULL);
     xTaskCreate(pi_probe_task, "pi_probe", 4096, NULL, 4, NULL);
     xTaskCreate(udp_task, "udp", 4096, NULL, 4, NULL);
 
