@@ -92,6 +92,7 @@ async function main() {
     const cookie = await loginLocal(`http://${host}:${httpPort}`);
     const home = await (await fetch(`http://${host}:${httpPort}/pan`)).json();
     if (home?.pan?.deg !== 90) throw new Error(`home ${JSON.stringify(home)}`);
+    if (home?.pan?.x !== 90 || home?.pan?.y !== 90) throw new Error(`home xy ${JSON.stringify(home)}`);
     if (!home.pan.fake) throw new Error('ожидали fake I2C на хосте');
 
     await fetch(`http://${host}:${httpPort}/pan`, {
@@ -111,6 +112,20 @@ async function main() {
 
     const snap = await (await fetch(`http://${host}:${httpPort}/snapshot`)).json();
     if (snap?.pan?.deg !== 180) throw new Error(`snapshot pan ${JSON.stringify(snap?.pan)}`);
+
+    await fetch(`http://${host}:${httpPort}/pan`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ y: 30, speed: 200 }),
+    });
+    const tY = Date.now();
+    while (Date.now() - tY < 1500) {
+      const body = await (await fetch(`http://${host}:${httpPort}/pan`, { headers: { cookie } })).json();
+      if (body?.pan && Math.abs(body.pan.y - 30) < 0.6 && !body.pan.moving) break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const afterY = await (await fetch(`http://${host}:${httpPort}/pan`, { headers: { cookie } })).json();
+    if (Math.abs((afterY?.pan?.y ?? -1) - 30) >= 0.6) throw new Error(`ось Y ${JSON.stringify(afterY)}`);
 
     console.log(JSON.stringify({ ok: true, fast, slow, pan: snap.pan, log: log.trim() }, null, 2));
   } finally {

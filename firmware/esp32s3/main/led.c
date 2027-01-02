@@ -12,6 +12,7 @@
 #define LED_GPIO 48
 #define LED_RES_HZ 10000000 /* 10 МГц → 0.1 мкс на тик */
 #define LED_TICK_MS 60
+#define LED_UDP_YELLOW 128 /* 50% яркости жёлтого канала на UDP-событие */
 
 static const char *TAG = "led";
 
@@ -27,6 +28,12 @@ static volatile uint32_t s_udp_until = 0;
 static uint32_t now_ms(void)
 {
     return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+}
+
+static uint8_t add_sat(uint8_t base, uint8_t add)
+{
+    uint16_t sum = (uint16_t)base + add;
+    return sum > 255 ? 255 : (uint8_t)sum;
 }
 
 static void ws2812_write(uint8_t r, uint8_t g, uint8_t b)
@@ -50,14 +57,7 @@ static void led_task(void *arg)
         uint32_t t = now_ms();
         uint8_t r = 0, g = 0, b = 0;
 
-        if (t < s_udp_until) {
-            /* жёлтое мерцание, пока идёт обмен по UDP */
-            if (((t / 110) % 2) == 0) {
-                r = 200;
-                g = 150;
-                b = 0;
-            }
-        } else if (t < s_blue_until) {
+        if (t < s_blue_until) {
             /* синяя вспышка с затуханием за последние 60 мс */
             uint32_t left = s_blue_until - t;
             uint8_t k = left > 60 ? 255 : (uint8_t)(left * 255 / 60);
@@ -81,6 +81,12 @@ static void led_task(void *arg)
             r = (uint8_t)(k * 2);
             g = 0;
             b = 0;
+        }
+
+        /* UDP-пакет: жёлтый канал поверх базы FSM, диод RGB */
+        if (t < s_udp_until) {
+            r = add_sat(r, LED_UDP_YELLOW);
+            g = add_sat(g, LED_UDP_YELLOW);
         }
 
         if (r != lr || g != lg || b != lb) {

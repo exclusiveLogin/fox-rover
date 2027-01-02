@@ -22,7 +22,17 @@ test('snapshot: OSD-поля на месте, CAM пустой без выдум
     link,
     drive: { left: 100, right: -50, stop_mode: 0 },
     startedAt: Date.now() - 5000,
-    pan: { deg: 90, target: 90, speed: 400, moving: false, fake: true },
+    pan: {
+      deg: 90,
+      x: 90,
+      y: 90,
+      target: 90,
+      target_x: 90,
+      target_y: 90,
+      speed: 400,
+      moving: false,
+      fake: true,
+    },
   });
   assert.equal(snap.s3.online, true);
   assert.equal(snap.s3.rssi, -60);
@@ -33,6 +43,8 @@ test('snapshot: OSD-поля на месте, CAM пустой без выдум
   assert.equal(snap.cam.psram_mb, null);
   assert.equal(snap.s3.uptime_s, null);
   assert.equal(snap.pan.deg, 90);
+  assert.equal(snap.pan.x, 90);
+  assert.equal(snap.pan.y, 90);
   assert.equal(snap.pan.fake, true);
   assert.equal(snap.lidar.scan360.online, false);
   assert.equal(snap.lidar.linear.enabled, false);

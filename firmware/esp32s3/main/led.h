@@ -22,7 +22,7 @@ void led_set_client(bool on);
 /** Короткая синяя вспышка: запрос к беку Pi. */
 void led_blue_flash(uint32_t ms);
 
-/** Жёлтое мерцание: обмен по UDP. */
+/** Жёлтый канал 50% поверх базы FSM: был валидный UDP-кадр. */
 void led_udp_pulse(uint32_t ms);
 
 #ifdef __cplusplus

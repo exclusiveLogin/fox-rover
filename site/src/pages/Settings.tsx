@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import EspStatus from '../EspStatus';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { apiJson, apiPost } from '../app/api';
-import { ExpoChart } from '../features/settings/ExpoChart';
+import { MixerPanel } from '../features/settings/MixerPanel';
 
 type DriveSettings = {
   expo: number;
+  expo_x: number;
+  expo_y: number;
   deadzone: number;
   limit: number;
   pan_speed: number;
@@ -19,14 +20,20 @@ const MODE_KEY = 'fox-stick-mode';
 const SCALE_KEY = 'fox-stick-scale';
 const OSD_KEY = 'fox-osd';
 
-/** Настройки F: ход на Pi, стики в localStorage, виджеты OTA. */
+/** Настройки F: ход на Pi, стики в localStorage. Обновления — /devices. */
 export default function Settings() {
+  const nav = useNavigate();
+  const loc = useLocation();
   const [saved, setSaved] = useState<DriveSettings | null>(null);
   const [draft, setDraft] = useState<DriveSettings | null>(null);
   const [mode, setMode] = useState(() => localStorage.getItem(MODE_KEY) ?? 'dual');
   const [scale, setScale] = useState(() => Number(localStorage.getItem(SCALE_KEY) ?? 100));
   const [osd, setOsd] = useState(() => localStorage.getItem(OSD_KEY) !== '0');
   const [savedLocal, setSavedLocal] = useState({ mode, scale, osd });
+
+  useEffect(() => {
+    if (loc.hash === '#ota') nav('/devices', { replace: true });
+  }, [loc.hash, nav]);
 
   useEffect(() => {
     void apiJson<{ settings: DriveSettings }>('/api/settings').then((r) => {
@@ -67,6 +74,8 @@ export default function Settings() {
       <h1 className="hero__title">Настройки</h1>
       <p className="hero__lead">
         <Link to="/settings/map">Назначения вводов</Link>
+        {' · '}
+        <Link to="/devices">Устройства и обновления</Link>
       </p>
       {dirty ? (
         <button type="button" className="btn btn--primary" onClick={() => void save()}>
@@ -76,6 +85,21 @@ export default function Settings() {
 
       <section>
         <h2>Управление</h2>
+        <MixerPanel
+          cfg={{
+            deadzone: draft.deadzone,
+            expo_x: draft.expo_x ?? draft.expo,
+            expo_y: draft.expo_y ?? draft.expo,
+            limit: draft.limit,
+          }}
+          onChange={(next) =>
+            setDraft({
+              ...draft,
+              ...next,
+              expo: next.expo_y ?? next.expo_x ?? draft.expo,
+            })
+          }
+        />
         <label>
           режим стиков
           <select value={mode} onChange={(e) => setMode(e.target.value)}>
@@ -88,7 +112,7 @@ export default function Settings() {
           <input type="range" min={25} max={175} value={scale} onChange={(e) => setScale(Number(e.target.value))} />
         </label>
         <label>
-          скорость PAN {draft.pan_speed} мс
+          скорость подвеса {draft.pan_speed} мс
           <input
             type="range"
             min={30}
@@ -98,13 +122,14 @@ export default function Settings() {
           />
         </label>
         <label>
-          expo {Math.round(draft.expo * 100)}
+          deadzone {Math.round(draft.deadzone * 100)}%
           <input
+            aria-label="deadzone"
             type="range"
             min={0}
-            max={100}
-            value={Math.round(draft.expo * 100)}
-            onChange={(e) => setNum('expo', Number(e.target.value) / 100)}
+            max={40}
+            value={Math.round(draft.deadzone * 100)}
+            onChange={(e) => setNum('deadzone', Number(e.target.value) / 100)}
           />
         </label>
         <label>
@@ -117,7 +142,6 @@ export default function Settings() {
             onChange={(e) => setNum('limit', Number(e.target.value) / 1000)}
           />
         </label>
-        <ExpoChart y={0.4} x={-0.2} />
       </section>
 
       <section>
@@ -256,11 +280,6 @@ export default function Settings() {
         </label>
       </section>
 
-      <section id="ota">
-        <h2>OTA</h2>
-        <EspStatus id="rover" name="ESP32-S3 · нижний уровень" chip="esp32s3" />
-        <EspStatus id="cam" name="ESP32-CAM" chip="esp32cam" />
-      </section>
     </main>
   );
 }

@@ -48,11 +48,13 @@ DHCP-hostname S3 `fox-s3` (слайс 02; раньше плата предста
 
 | Метод | Путь | Что делает |
 |---|---|---|
-| GET | `/api/devices` | список устройств со статусами (id, name, chip + состояние) |
-| GET | `/api/device/<id>` | статус одного устройства |
-| POST | `/api/device/<id>/update` | запуск OTA (`?force=1` — принудительно) |
-| POST | `/api/device/<id>/check` | ручная сверка версий/образов |
+| GET | `/api/devices` | список: Pi (`kind=git`) + платы из `devices.json` |
+| GET | `/api/device/<id>` | статус одного устройства (`pi`, `rover`, `cam`) |
+| POST | `/api/device/<id>/update` | OTA платы (`?force=1`) или `git pull --ff-only` для `pi` |
+| POST | `/api/device/<id>/check` | сверка прошивки или `git fetch` для `pi` |
 | GET/POST | `/api/esp`, `/api/esp/update`, `/api/esp/check` | совместимость: то же для `id=rover` |
+
+Pi не в `devices.json`: обновление софта головы — Git, не OTA.
 
 Состояние попытки на каждое устройство: `/var/lib/fox-rover/<id>.json`.
 
@@ -64,8 +66,8 @@ DHCP-hostname S3 `fox-s3` (слайс 02; раньше плата предста
 
 ## UI
 
-`site/src/Devices.tsx` берёт `/api/devices` и рисует по виджету `EspStatus` на каждое
-устройство (`id`, `name`, `chip`), опрос — по `/api/device/<id>`.
+Страница `/devices`: виджет Pi (`PiStatus`) и `EspStatus` на S3/CAM.
+`site/src/Devices.tsx` умеет тот же список из `/api/devices`.
 
 ## Прошивки
 

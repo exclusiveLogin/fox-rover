@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { UtilChart } from './features/ota/UtilChart';
 
 type Attempt = {
   status: 'running' | 'updating' | 'ok' | 'failed';
@@ -24,8 +25,17 @@ type EspState = {
   ota_url: string | null;
   last_seen: string | null;
   checked_at: string | null;
+  desc?: string | null;
+  role?: string | null;
+  hostname?: string | null;
+  rssi?: number | null;
+  heap_kb?: number | null;
+  led?: boolean | null;
+  stream_clients?: number | null;
   firmware: { available: boolean; version: string | null; size: number | null };
   attempt: Attempt | null;
+  util?: { t: number; heap_kb: number | null; rssi: number | null }[];
+  log?: { at: string; text: string }[];
 };
 
 const POLL_MS = 10_000;
@@ -48,6 +58,12 @@ const ATTEMPT_LABEL: Record<Attempt['status'], { text: string; cls: string }> = 
 function kb(bytes: number | null | undefined): string {
   if (!bytes || bytes <= 0) return '—';
   return `${Math.round(bytes / 1024)} КБ`;
+}
+
+function dash(v: string | number | boolean | null | undefined, suffix = ''): string {
+  if (v === null || v === undefined || v === '') return '—';
+  if (typeof v === 'boolean') return v ? 'да' : 'нет';
+  return `${v}${suffix}`;
 }
 
 export default function EspStatus({ id, name, chip }: { id: string; name: string; chip?: string | null }) {
@@ -200,6 +216,71 @@ export default function EspStatus({ id, name, chip }: { id: string; name: string
           </details>
         </div>
       </div>
+
+      {state?.desc ? <p className="esp__desc">{state.desc}</p> : null}
+
+      <dl className="esp__meta esp__meta--wide">
+        <div>
+          <dt>роль</dt>
+          <dd>{state?.role ?? '—'}</dd>
+        </div>
+        <div>
+          <dt>hostname</dt>
+          <dd>{state?.hostname ?? '—'}</dd>
+        </div>
+        <div>
+          <dt>IDF</dt>
+          <dd>{state?.idf ?? '—'}</dd>
+        </div>
+        <div>
+          <dt>образ</dt>
+          <dd>{kb(state?.firmware?.size)}</dd>
+        </div>
+        <div>
+          <dt>RSSI</dt>
+          <dd>{dash(state?.rssi, ' дБм')}</dd>
+        </div>
+        {id === 'rover' ? (
+          <div>
+            <dt>heap</dt>
+            <dd>{dash(state?.heap_kb, ' КБ')}</dd>
+          </div>
+        ) : (
+          <>
+            <div>
+              <dt>LED</dt>
+              <dd>{dash(state?.led)}</dd>
+            </div>
+            <div>
+              <dt>клиенты стрима</dt>
+              <dd>{dash(state?.stream_clients)}</dd>
+            </div>
+          </>
+        )}
+        <div>
+          <dt>видели</dt>
+          <dd>{shortTime(state?.last_seen ?? null)}</dd>
+        </div>
+      </dl>
+
+      <div className="esp__charts">
+        {id === 'rover' ? (
+          <UtilChart samples={state?.util ?? []} pick={(s) => s.heap_kb} label="heap КБ" />
+        ) : null}
+        <UtilChart samples={state?.util ?? []} pick={(s) => s.rssi} label="RSSI дБм" />
+      </div>
+
+      {state?.log?.length ? (
+        <ul className="esp__log">
+          {[...state.log].reverse().map((row) => (
+            <li key={`${row.at}-${row.text}`}>
+              {shortTime(row.at)} · {row.text}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="esp__hint">лог пуст</p>
+      )}
 
       <div className="esp__foot">
         <span className="esp__checked">проверено {shortTime(state?.checked_at ?? null)}</span>

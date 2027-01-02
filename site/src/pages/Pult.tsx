@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiPost } from '../app/api';
 import { Stick } from '../features/pult/Stick';
-import { previewAxis } from '../features/pult/mixerPreview';
+import { PanScales } from '../features/pult/PanScales';
+import { DEFAULT_PREVIEW, previewMix, type MixerPreviewCfg } from '../features/pult/mixerPreview';
 import { VideoStage } from '../features/video/VideoStage';
 import type { SnapshotView } from '../features/osd/OsdOverlay';
-import { CvPanel } from '../features/cv/CvPanel';
+import { useCvPanel } from '../features/cv/CvPanel';
 import { useGamepad } from '../features/gamepad/useGamepad';
-import { loadMap, uiVisible, type InputMap } from '../features/input/inputMap';
+import {
+  axisFromKeys,
+  axisFromPad,
+  loadMap,
+  uiVisible,
+  type InputMap,
+} from '../features/input/inputMap';
 import {
   DEFAULT_MOTION,
   DEFAULT_POI,
@@ -26,7 +33,19 @@ function loadNum(key: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-/** Пульт F: видео, стики, PAN, jog, стоп, CV. */
+type Span = { min: number; max: number } | null;
+
+function bump(range: Span, v: number): Span {
+  if (!range) return { min: v, max: v };
+  return { min: Math.min(range.min, v), max: Math.max(range.max, v) };
+}
+
+function spanText(range: Span, digits = 2): string {
+  if (!range) return '—';
+  return `${range.min.toFixed(digits)}…${range.max.toFixed(digits)}`;
+}
+
+/** Пульт F: видео, стики поверх кадра, подвес XY, jog, стоп, CV. */
 export default function Pult() {
   const [snap, setSnap] = useState<SnapshotView | null>(null);
   const [wsOk, setWsOk] = useState(false);
@@ -38,30 +57,62 @@ export default function Pult() {
   const [lx, setLx] = useState(0);
   const [ly, setLy] = useState(0);
   const [rx, setRx] = useState(0);
-  const [pan, setPan] = useState(90);
+  const [panX, setPanX] = useState(90);
+  const [panY, setPanY] = useState(90);
+  const [gimbalX, setGimbalX] = useState(0);
+  const [gimbalY, setGimbalY] = useState(0);
   const [panSpeed, setPanSpeed] = useState(400);
+  const panHold = useRef({ x: 90, y: 90 });
+  panHold.current = { x: panX, y: panY };
   const [webcam, setWebcam] = useState(false);
   const [baseOn, setBaseOn] = useState(true);
-  const [desat, setDesat] = useState(false);
+  const [desat, setDesat] = useState(0);
   const [media, setMedia] = useState<HTMLImageElement | HTMLVideoElement | null>(null);
   const [scene, setScene] = useState<SceneParams>(DEFAULT_SCENE);
   const [motion, setMotion] = useState<MotionParams>(DEFAULT_MOTION);
   const [poi, setPoi] = useState<PoiParams>(DEFAULT_POI);
   const [cvMotion, setCvMotion] = useState('—');
+  const [mixer, setMixer] = useState<MixerPreviewCfg>(DEFAULT_PREVIEW);
+  const [rawX, setRawX] = useState<Span>(null);
+  const [rawY, setRawY] = useState<Span>(null);
+  const [outL, setOutL] = useState<Span>(null);
+  const [outR, setOutR] = useState<Span>(null);
   const drive = useRef({ x: 0, y: 0 });
+  const rangePrimed = useRef(false);
+  const held = useRef(new Set<string>());
   const pad = useGamepad(mode);
   const padBtn = useRef({ stop: false, estop: false });
   const [map, setMap] = useState<InputMap>(() => loadMap());
+  const [keyTick, setKeyTick] = useState(0);
+
+  const keyXY = useMemo(() => {
+    void keyTick;
+    return {
+      x: axisFromKeys(held.current, map.drive_x.keys),
+      y: axisFromKeys(held.current, map.drive_y.keys),
+    };
+  }, [keyTick, map]);
 
   const xy = useMemo(() => {
     if (pad.connected) return pad.drive;
+    if (keyXY.x !== 0 || keyXY.y !== 0) return keyXY;
     if (mode === 'single') return { x: lx, y: ly };
     return { x: rx, y: ly };
-  }, [mode, lx, ly, rx, pad.connected, pad.drive]);
+  }, [mode, lx, ly, rx, pad.connected, pad.drive, keyXY]);
+
+  const mix = previewMix(xy.x, xy.y, mixer);
 
   useEffect(() => {
     drive.current = xy;
-  }, [xy]);
+    if (!rangePrimed.current) {
+      rangePrimed.current = true;
+      if (mix.x.raw === 0 && mix.y.raw === 0) return;
+    }
+    setRawX((r) => bump(r, mix.x.raw));
+    setRawY((r) => bump(r, mix.y.raw));
+    setOutL((r) => bump(r, mix.left));
+    setOutR((r) => bump(r, mix.right));
+  }, [xy, mix.x.raw, mix.y.raw, mix.left, mix.right]);
 
   useEffect(() => {
     const sync = () => setMap(loadMap());
@@ -76,22 +127,19 @@ export default function Pult() {
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.repeat) return;
-      const key = ev.code;
-      if (map.drive_xy.key && (key === 'KeyW' || key === 'ArrowUp')) setLy(1);
-      if (key === 'KeyS' || key === 'ArrowDown') setLy(-1);
-      if (key === 'KeyA' || key === 'ArrowLeft') setRx(-1);
-      if (key === 'KeyD' || key === 'ArrowRight') setRx(1);
-      if (map.stop.key && key === map.stop.key) {
+      held.current.add(ev.code);
+      setKeyTick((n) => n + 1);
+      if (map.stop.key && ev.code === map.stop.key) {
         setLx(0);
         setLy(0);
         setRx(0);
         void apiPost('/stop').catch(() => undefined);
       }
-      if (map.estop.key && key === map.estop.key) void apiPost('/estop').catch(() => undefined);
+      if (map.estop.key && ev.code === map.estop.key) void apiPost('/estop').catch(() => undefined);
     };
     const onUp = (ev: KeyboardEvent) => {
-      if (['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].includes(ev.code)) setLy(0);
-      if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(ev.code)) setRx(0);
+      held.current.delete(ev.code);
+      setKeyTick((n) => n + 1);
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onUp);
@@ -116,16 +164,29 @@ export default function Pult() {
         settings?: {
           pan_speed?: number;
           osd?: boolean;
+          deadzone?: number;
+          limit?: number;
+          expo?: number;
+          expo_x?: number;
+          expo_y?: number;
           scene?: Partial<SceneParams>;
           motion?: Partial<MotionParams>;
           poi?: Partial<PoiParams>;
         };
       }) => {
-        if (body.settings?.pan_speed) setPanSpeed(body.settings.pan_speed);
-        if (body.settings?.osd === false) setOsdOn(false);
-        if (body.settings?.scene) setScene({ ...DEFAULT_SCENE, ...body.settings.scene });
-        if (body.settings?.motion) setMotion({ ...DEFAULT_MOTION, ...body.settings.motion });
-        if (body.settings?.poi) setPoi({ ...DEFAULT_POI, ...body.settings.poi });
+        const s = body.settings;
+        if (!s) return;
+        if (s.pan_speed) setPanSpeed(s.pan_speed);
+        if (s.osd === false) setOsdOn(false);
+        if (s.scene) setScene({ ...DEFAULT_SCENE, ...s.scene });
+        if (s.motion) setMotion({ ...DEFAULT_MOTION, ...s.motion });
+        if (s.poi) setPoi({ ...DEFAULT_POI, ...s.poi });
+        setMixer({
+          deadzone: s.deadzone ?? DEFAULT_PREVIEW.deadzone,
+          limit: s.limit ?? DEFAULT_PREVIEW.limit,
+          expo_x: s.expo_x ?? s.expo ?? DEFAULT_PREVIEW.expo_x,
+          expo_y: s.expo_y ?? s.expo ?? DEFAULT_PREVIEW.expo_y,
+        });
       })
       .catch(() => undefined);
     const localOsd = localStorage.getItem('fox-osd');
@@ -174,9 +235,95 @@ export default function Pult() {
     padBtn.current = { stop: pad.stop, estop: pad.estop };
   }, [pad.stop, pad.estop]);
 
-  const yPrev = previewAxis(xy.y);
-  const xPrev = previewAxis(xy.x);
+  useEffect(() => {
+    const keyX = axisFromKeys(held.current, map.pan_x.keys);
+    const keyY = axisFromKeys(held.current, map.pan_y.keys);
+    const padX = pad.connected ? (axisFromPad(pad.axes, map.pan_x.pad) ?? 0) : 0;
+    const padY = pad.connected ? (axisFromPad(pad.axes, map.pan_y.pad) ?? 0) : 0;
+    const vx = Math.abs(gimbalX) > 0.08 ? gimbalX : keyX !== 0 ? keyX : padX;
+    const vy = Math.abs(gimbalY) > 0.08 ? gimbalY : keyY !== 0 ? keyY : padY;
+    if (Math.abs(vx) < 0.08 && Math.abs(vy) < 0.08) return;
+    const t = window.setInterval(() => {
+      const cur = panHold.current;
+      const nextX = Math.max(0, Math.min(180, Math.round(cur.x + vx * 4)));
+      const nextY = Math.max(0, Math.min(180, Math.round(cur.y + vy * 4)));
+      if (nextX === cur.x && nextY === cur.y) return;
+      setPanX(nextX);
+      setPanY(nextY);
+      void apiPost('/pan', { x: nextX, y: nextY, speed: panSpeed }).catch(() => undefined);
+    }, 80);
+    return () => window.clearInterval(t);
+  }, [keyTick, pad.connected, pad.axes, map.pan_x.keys, map.pan_x.pad, map.pan_y.keys, map.pan_y.pad, gimbalX, gimbalY, panSpeed]);
+
+  useEffect(() => {
+    if (!snap) return;
+    if (Math.abs(gimbalX) > 0.08 || Math.abs(gimbalY) > 0.08) return;
+    if (typeof snap.pan.x === 'number') setPanX(snap.pan.x);
+    if (typeof snap.pan.y === 'number') setPanY(snap.pan.y);
+  }, [snap, gimbalX, gimbalY]);
+
+  const stickX = pad.connected ? pad.drive.x : keyXY.x !== 0 ? keyXY.x : mode === 'single' ? lx : rx;
+  const stickY = pad.connected ? pad.drive.y : keyXY.y !== 0 ? keyXY.y : ly;
   const link = wsOk ? (snap?.s3.online ? 'S3 на связи' : 'WS есть, S3 молчит') : 'Подключение…';
+  const showY = uiVisible(map, 'drive_y');
+  const showX = uiVisible(map, 'drive_x');
+  const cv = useCvPanel({
+    media,
+    scene,
+    motion,
+    poi,
+    onMotion: (n, p) => setCvMotion(`mot ${n} poi ${p}`),
+    onBase: setBaseOn,
+    onDesat: setDesat,
+  });
+
+  const overlay = (
+    <div className={`joysticks-overlay${mode === 'single' ? ' joysticks-overlay--single' : ''}`}>
+      {mode === 'dual' && showY ? (
+        <Stick
+          overlay
+          label="газ"
+          axis="y"
+          x={0}
+          y={stickY}
+          scale={scale}
+          onChange={(_x, y) => setLy(y)}
+        />
+      ) : null}
+      {uiVisible(map, 'pan_x') || uiVisible(map, 'pan_y') ? (
+        <Stick
+          overlay
+          label="подвес"
+          axis="xy"
+          x={gimbalX}
+          y={gimbalY}
+          scale={scale}
+          onChange={(x, y) => {
+            setGimbalX(x);
+            setGimbalY(y);
+          }}
+        />
+      ) : (
+        <span />
+      )}
+      {(mode === 'single' ? showX || showY : showX) ? (
+        <Stick
+          overlay
+          label={mode === 'single' ? 'XY' : 'руль'}
+          axis={mode === 'single' ? 'xy' : 'x'}
+          x={stickX}
+          y={stickY}
+          scale={scale}
+          onChange={(x, y) => {
+            if (mode === 'single') {
+              setLx(x);
+              setLy(y);
+            } else setRx(x);
+          }}
+        />
+      ) : null}
+    </div>
+  );
 
   return (
     <main className="pult">
@@ -197,22 +344,25 @@ export default function Pult() {
         showPhoto={uiVisible(map, 'cam_photo')}
         showLed={uiVisible(map, 'cam_led')}
         onMedia={setMedia}
+        sticks={overlay}
         overlay={
-          <CvPanel
-            media={media}
-            scene={scene}
-            motion={motion}
-            poi={poi}
-            onMotion={(n, p) => setCvMotion(`mot ${n} poi ${p}`)}
-            onBase={setBaseOn}
-            onDesat={setDesat}
-          />
+          <>
+            {cv.overlay}
+            <PanScales x={snap?.pan.x ?? panX} y={snap?.pan.y ?? panY} />
+          </>
         }
+        dock={cv.dock}
       />
       {uiVisible(map, 'webcam') ? (
         <div className="pult__row">
           <label className="pult__check">
-            <input type="checkbox" checked={webcam} onChange={(e) => setWebcam(e.target.checked)} /> вебка
+            <input
+              type="checkbox"
+              aria-label="вебка"
+              checked={webcam}
+              onChange={(e) => setWebcam(e.target.checked)}
+            />{' '}
+            вебка: камера этого устройства
           </label>
         </div>
       ) : null}
@@ -229,64 +379,52 @@ export default function Pult() {
           один стик
         </label>
         <label>
-          масштаб {scale}%
+          размер стиков {scale}%
           <input
             type="range"
             min={25}
             max={175}
             value={scale}
+            aria-label="размер стиков"
             onChange={(e) => setScale(Number(e.target.value))}
           />
         </label>
       </div>
-      <div className="pult__sticks">
-        {mode === 'dual' ? (
-          <>
-            <Stick label="газ" axis="y" x={0} y={ly} scale={scale} onChange={(_x, y) => setLy(y)} />
-            <Stick label="руль" axis="xy" x={rx} y={0} scale={scale} onChange={(x) => setRx(x)} />
-          </>
-        ) : (
-          <Stick
-            label="XY"
-            axis="xy"
-            x={lx}
-            y={ly}
-            scale={scale}
-            onChange={(x, y) => {
-              setLx(x);
-              setLy(y);
-            }}
-          />
-        )}
-        <div className="pult__axes">
-          <div>
-            Y {yPrev.raw.toFixed(2)} → {yPrev.expo.toFixed(2)}
-          </div>
-          <div>
-            X {xPrev.raw.toFixed(2)} → {xPrev.expo.toFixed(2)}
-          </div>
-          <div className="pwm">
-            <span>L</span>
-            <i style={{ width: `${Math.min(100, Math.abs(snap?.drive.left ?? 0) / 10)}%` }} />
-            <span>R</span>
-            <i style={{ width: `${Math.min(100, Math.abs(snap?.drive.right ?? 0) / 10)}%` }} />
-          </div>
+      <div className="pult__axes">
+        <div>
+          Y {mix.y.raw.toFixed(2)} → {mix.y.expo.toFixed(2)}
+        </div>
+        <div>
+          X {mix.x.raw.toFixed(2)} → {mix.x.expo.toFixed(2)}
+        </div>
+        <div>
+          L {mix.left} · R {mix.right}
+        </div>
+        <div>
+          сырой X {spanText(rawX)} · Y {spanText(rawY)}
+        </div>
+        <div>
+          выход L {spanText(outL, 0)} · R {spanText(outR, 0)}
+        </div>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setRawX(null);
+            setRawY(null);
+            setOutL(null);
+            setOutR(null);
+          }}
+        >
+          Сброс диапазона
+        </button>
+        <div className="pwm">
+          <span>L</span>
+          <i style={{ width: `${Math.min(100, Math.abs(snap?.drive.left ?? 0) / 10)}%` }} />
+          <span>R</span>
+          <i style={{ width: `${Math.min(100, Math.abs(snap?.drive.right ?? 0) / 10)}%` }} />
         </div>
       </div>
-      <label className="pult__pan">
-        PAN {pan}°
-        <input
-          type="range"
-          min={0}
-          max={180}
-          value={pan}
-          onChange={(e) => {
-            const deg = Number(e.target.value);
-            setPan(deg);
-            void apiPost('/pan', { deg, speed: panSpeed }).catch(() => undefined);
-          }}
-        />
-      </label>
       <div className="pult__btns">
         <button type="button" className="btn" onClick={() => void apiPost('/jog', { side: 'left', dir: 1 })}>
           Jog L+

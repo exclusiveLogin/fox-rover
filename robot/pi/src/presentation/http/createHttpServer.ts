@@ -17,7 +17,7 @@ import {
   type SessionStore,
 } from '../../application/auth/sessionStore.js';
 import type { PiConfig } from '../../infrastructure/config/loadEnv.js';
-import type { CamProxy } from '../../infrastructure/cam/camProxy.js';
+import type { CamStream } from '../../application/vision/camStream.js';
 
 export type DriveRaw = {
   left: number;
@@ -39,12 +39,27 @@ export type HttpDeps = {
   demoStop?: () => { ok: boolean; error?: string };
   setLink?: (up: boolean) => { ok: boolean; state: string };
   estop?: () => { ok: boolean; error?: string };
-  getPan?: () => { deg: number; target: number; speed: number; moving: boolean; fake: boolean };
-  setPan?: (deg: number, speed?: number) => { ok: boolean; error?: string; pan?: unknown };
+  getPan?: () => {
+    deg: number;
+    x: number;
+    y: number;
+    target: number;
+    target_x: number;
+    target_y: number;
+    speed: number;
+    moving: boolean;
+    fake: boolean;
+  };
+  setPan?: (body: { deg?: number; x?: number; y?: number; speed?: number }) => {
+    ok: boolean;
+    error?: string;
+    pan?: unknown;
+  };
   getSettings?: () => unknown;
   setSettings?: (body: Record<string, unknown>) => { ok: boolean; error?: string; settings?: unknown };
   setLidarLinear?: (enabled: boolean) => { ok: boolean; linear?: unknown };
-  cam?: CamProxy;
+  /** Поток выбранной камеры. Getter, потому что Vision пересобирается при I2C. */
+  getCamStream?: () => CamStream;
   config: PiConfig;
   sessions: SessionStore;
   log: Logger;
@@ -227,26 +242,27 @@ export function createHttpServer(deps: HttpDeps): Server {
       }
     }
 
-    if (deps.cam && path.startsWith('/cam/')) {
+    const camStream = deps.getCamStream?.();
+    if (camStream && (path === camStream.path || path.startsWith('/cam/'))) {
       if (!authed(req)) {
         deny(res);
         return;
       }
-      const t = deps.cam.target();
-      if (path === '/cam/stream' && req.method === 'GET') {
-        deps.cam.pipe(req, res, t?.stream ?? deps.config.camStreamPort, '/', true);
+      const t = camStream.target();
+      if (path === camStream.path && req.method === 'GET') {
+        camStream.pipe(req, res, t?.stream ?? deps.config.camStreamPort, '/', true);
         return;
       }
       if (path === '/cam/photo' && req.method === 'GET') {
-        deps.cam.pipe(req, res, t?.http ?? deps.config.camHttpPort, '/photo', false);
+        camStream.pipe(req, res, t?.http ?? deps.config.camHttpPort, '/photo', false);
         return;
       }
       if (path === '/cam/led' && (req.method === 'GET' || req.method === 'POST')) {
-        deps.cam.pipe(req, res, t?.http ?? deps.config.camHttpPort, '/led', false);
+        camStream.pipe(req, res, t?.http ?? deps.config.camHttpPort, '/led', false);
         return;
       }
       if (path === '/cam/led/toggle' && req.method === 'POST') {
-        deps.cam.pipe(req, res, t?.http ?? deps.config.camHttpPort, '/led/toggle', false);
+        camStream.pipe(req, res, t?.http ?? deps.config.camHttpPort, '/led/toggle', false);
         return;
       }
     }
@@ -349,7 +365,14 @@ export function createHttpServer(deps: HttpDeps): Server {
             return;
           }
           const speed = body.speed === undefined ? undefined : Number(body.speed);
-          const result = deps.setPan!(Number(body.deg ?? 90), speed);
+          const num = (v: unknown): number | undefined =>
+            v === undefined || v === null || v === '' ? undefined : Number(v);
+          const result = deps.setPan!({
+            deg: num(body.deg),
+            x: num(body.x),
+            y: num(body.y),
+            speed,
+          });
           sendJson(res, result.ok ? 200 : 503, result);
         })
         .catch((err: unknown) => {

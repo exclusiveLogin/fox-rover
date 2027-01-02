@@ -42,7 +42,11 @@ export type SnapshotDto = {
   pi_heap_kb: number;
   pan: {
     deg: number;
+    x: number;
+    y: number;
     target: number;
+    target_x: number;
+    target_y: number;
     speed: number;
     moving: boolean;
     fake: boolean;
@@ -101,7 +105,11 @@ export function getSnapshot(opts: {
     pi_heap_kb: Math.round(process.memoryUsage().heapUsed / 1024),
     pan: {
       deg: opts.pan.deg,
+      x: opts.pan.x,
+      y: opts.pan.y,
       target: opts.pan.target,
+      target_x: opts.pan.target_x,
+      target_y: opts.pan.target_y,
       speed: opts.pan.speed,
       moving: opts.pan.moving,
       fake: opts.pan.fake,

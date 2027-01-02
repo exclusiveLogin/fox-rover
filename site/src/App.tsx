@@ -7,6 +7,7 @@ import Pult from './pages/Pult';
 import Dash from './pages/Dash';
 import Settings from './pages/Settings';
 import MapSettings from './pages/MapSettings';
+import DevicesPage from './pages/Devices';
 import { useEffect, useState } from 'react';
 import { fetchSession } from './app/session';
 
@@ -19,7 +20,7 @@ function HomeRedirect() {
   return <Navigate to={to} replace />;
 }
 
-/** Роутинг: login, ABOUT, пульт, dash, settings. */
+/** Роутинг: login, ABOUT, пульт, dash, устройства, settings. */
 export default function App() {
   const { theme, toggle } = useTheme();
   return (
@@ -40,6 +41,14 @@ export default function App() {
         element={
           <Shell theme={theme} onToggle={toggle}>
             <Dash />
+          </Shell>
+        }
+      />
+      <Route
+        path="/devices"
+        element={
+          <Shell theme={theme} onToggle={toggle}>
+            <DevicesPage />
           </Shell>
         }
       />

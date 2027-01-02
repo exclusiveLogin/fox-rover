@@ -1,5 +1,5 @@
 /**
- * Composition root: FSM, HTTP, WS, UDP, Drive.
+ * Composition root: FSM, HTTP, WS, UDP, Drive, Vision(cam, pan).
  * Слайс 06: snapshot OSD и `/ws`; живой WS держит keepalive.
  */
 
@@ -10,12 +10,14 @@ import { getHealth } from '../application/queries/getHealth.js';
 import { getSnapshot } from '../application/queries/getSnapshot.js';
 import { emptyS3Link, type S3LinkState } from '../application/telemetry/s3Link.js';
 import { loadEnv, type PiConfig } from '../infrastructure/config/loadEnv.js';
+import { loadVision } from '../infrastructure/config/loadVision.js';
 import { resolveS3Host } from '../infrastructure/discovery/s3Lease.js';
 import { createLogger, type Logger } from '../infrastructure/log/logger.js';
 import { createCmdSend, type CmdSend } from '../infrastructure/udp/cmdSend.js';
 import { createTelemListen, type TelemListen } from '../infrastructure/udp/telemListen.js';
 import { createSessionStore } from '../application/auth/sessionStore.js';
-import { PanService } from '../application/pan/panService.js';
+import { mountVision } from '../application/vision/mountVision.js';
+import type { Vision } from '../application/vision/vision.js';
 import { openI2cBus } from '../infrastructure/i2c/openBus.js';
 import { Pca9685 } from '../infrastructure/i2c/pca9685.js';
 import type { I2cBus } from '../infrastructure/i2c/i2cBus.js';
@@ -48,6 +50,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
   const fsm = new RoverFsm(log);
   const link = emptyS3Link();
   const startedAt = Date.now();
+  const visionCfg = loadVision();
   const cmd: CmdSend = createCmdSend({ port: config.udpCmdPort, log });
   let cmdHost: string | null = null;
   /** Лизы AP у fox часто закрыты (каталог 700). TELEM всё равно даёт IP S3. */
@@ -83,8 +86,8 @@ export function createApp(config: PiConfig = loadEnv()): App {
       link,
       drive: drive.getLast(),
       startedAt,
-      pan: { ...pan.getState(), fake: pan.fake },
-      cam: cam.status(),
+      pan: { ...vision.panState(), fake: vision.pan.fake },
+      cam: vision.cam.status(),
       lidar: lidar.view(),
     });
 
@@ -109,7 +112,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
   const sessions = createSessionStore();
   let i2c: I2cBus = new FakeI2cBus();
   let pca = new Pca9685(i2c, config.pcaAddr);
-  let pan = new PanService(pca, log, true);
+  let vision: Vision = mountVision({ pca, cam, cfg: visionCfg, log, fake: true });
 
   const setOperatorLink = (up: boolean): void => {
     if (up) {
@@ -124,6 +127,16 @@ export function createApp(config: PiConfig = loadEnv()): App {
       fsm.enterLinkLost();
       log.info('operator link down → link_lost');
     }
+  };
+
+  const applyPan = (body: { deg?: number; x?: number; y?: number; speed?: number }) => {
+    const speed = body.speed ?? settings.pan_speed;
+    const x = body.x ?? body.deg;
+    const y = body.y;
+    if (x !== undefined && y !== undefined) return { ok: true as const, pan: vision.goXY(x, y, speed) };
+    if (x !== undefined) return { ok: true as const, pan: vision.goX(x, speed) };
+    if (y !== undefined) return { ok: true as const, pan: vision.goY(y, speed) };
+    return { ok: true as const, pan: vision.panState() };
   };
 
   const server = createHttpServer({
@@ -149,8 +162,8 @@ export function createApp(config: PiConfig = loadEnv()): App {
       stopKeepalive();
       return drive.estop();
     },
-    getPan: () => ({ ...pan.getState(), fake: pan.fake }),
-    setPan: (deg, speed) => ({ ok: true, pan: pan.setPan(deg, speed ?? settings.pan_speed) }),
+    getPan: () => ({ ...vision.panState(), fake: vision.pan.fake }),
+    setPan: (body) => applyPan(body),
     getSettings: () => settings,
     setSettings: (body) => {
       settings = saveSettings({ ...settings, ...body } as DriveSettings);
@@ -158,7 +171,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
       return { ok: true, settings };
     },
     setLidarLinear: (enabled) => ({ ok: true, linear: lidar.setLinearEnabled(enabled) }),
-    cam,
+    getCamStream: () => vision.cam.stream,
     config,
     sessions,
     log,
@@ -173,19 +186,19 @@ export function createApp(config: PiConfig = loadEnv()): App {
     start: async () => {
       i2c = await openI2cBus(config, log);
       pca = new Pca9685(i2c, config.pcaAddr);
-      pan = new PanService(pca, log, i2c.fake);
+      vision = mountVision({ pca, cam, cfg: visionCfg, log, fake: i2c.fake });
       try {
         await pca.init();
-        await pan.home();
+        await vision.pan.home();
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         log.error(`pca init: ${msg} → fake`);
         await i2c.close();
         i2c = new FakeI2cBus();
         pca = new Pca9685(i2c, config.pcaAddr);
-        pan = new PanService(pca, log, true);
+        vision = mountVision({ pca, cam, cfg: visionCfg, log, fake: true });
         await pca.init();
-        await pan.home();
+        await vision.pan.home();
       }
 
       lidar.start();
@@ -204,14 +217,14 @@ export function createApp(config: PiConfig = loadEnv()): App {
         leasesPath: process.env.FOX_DHCP_LEASES,
       });
       log.info(camHost ? `cam host ${camHost}` : `cam host не найден (${config.camHostname})`);
-      await cam.probe();
+      await vision.cam.stream.probe();
       camTimer = setInterval(() => {
         camHost = resolveS3Host({
           hostname: config.camHostname,
           cmdHost: config.camCmdHost,
           leasesPath: process.env.FOX_DHCP_LEASES,
         });
-        void cam.probe();
+        void vision.cam.stream.probe();
       }, 2000);
 
       await new Promise<void>((resolve, reject) => {
@@ -232,7 +245,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
         onClients: (n) => {
           if (n > 0) setOperatorLink(true);
           else setOperatorLink(false);
-          void cam.notifyClient(n > 0);
+          void vision.cam.stream.notifyClient(n > 0);
         },
       });
       wsTimer = setInterval(() => {
@@ -241,7 +254,7 @@ export function createApp(config: PiConfig = loadEnv()): App {
     },
     stop: async () => {
       drive.stopDemo();
-      pan.stop();
+      vision.pan.stop();
       lidar.stop();
       stopKeepalive();
       if (camTimer) clearInterval(camTimer);
