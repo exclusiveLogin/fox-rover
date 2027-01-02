@@ -41,6 +41,8 @@ export type HttpDeps = {
   estop?: () => { ok: boolean; error?: string };
   getPan?: () => { deg: number; target: number; speed: number; moving: boolean; fake: boolean };
   setPan?: (deg: number, speed?: number) => { ok: boolean; error?: string; pan?: unknown };
+  getSettings?: () => unknown;
+  setSettings?: (body: Record<string, unknown>) => { ok: boolean; error?: string; settings?: unknown };
   cam?: CamProxy;
   config: PiConfig;
   sessions: SessionStore;
@@ -169,6 +171,35 @@ export function createHttpServer(deps: HttpDeps): Server {
     if (req.method === 'GET' && path === '/pan' && deps.getPan) {
       sendJson(res, 200, { ok: true, pan: deps.getPan() });
       return;
+    }
+
+    if (path === '/api/settings' && deps.getSettings) {
+      if (!authed(req)) {
+        deny(res);
+        return;
+      }
+      if (req.method === 'GET') {
+        sendJson(res, 200, { ok: true, settings: deps.getSettings() });
+        return;
+      }
+      if (req.method === 'POST' && deps.setSettings) {
+        void readBody(req)
+          .then((raw) => {
+            const body = parseJson(raw);
+            if (!body) {
+              sendJson(res, 400, { ok: false, error: 'bad_json' });
+              return;
+            }
+            const result = deps.setSettings!(body);
+            sendJson(res, result.ok ? 200 : 400, result);
+          })
+          .catch((err: unknown) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            deps.log.error(`POST /api/settings: ${msg}`);
+            sendJson(res, 500, { ok: false, error: 'settings_failed' });
+          });
+        return;
+      }
     }
 
     if (deps.cam && path.startsWith('/cam/')) {

@@ -28,6 +28,7 @@ export default function Pult() {
   const [ly, setLy] = useState(0);
   const [rx, setRx] = useState(0);
   const [pan, setPan] = useState(90);
+  const [panSpeed, setPanSpeed] = useState(400);
   const drive = useRef({ x: 0, y: 0 });
 
   const xy = useMemo(() => {
@@ -46,6 +47,22 @@ export default function Pult() {
   useEffect(() => {
     localStorage.setItem(SCALE_KEY, String(scale));
   }, [scale]);
+
+  useEffect(() => {
+    void fetch('/api/settings', { credentials: 'include' })
+      .then((r) => r.json())
+      .then((body: { settings?: { pan_speed?: number; osd?: boolean } }) => {
+        if (body.settings?.pan_speed) setPanSpeed(body.settings.pan_speed);
+        if (body.settings?.osd === false) setOsdOn(false);
+      })
+      .catch(() => undefined);
+    const localOsd = localStorage.getItem('fox-osd');
+    if (localOsd === '0') setOsdOn(false);
+    const localMode = localStorage.getItem(MODE_KEY);
+    if (localMode === 'single' || localMode === 'dual') setMode(localMode);
+    const localScale = Number(localStorage.getItem(SCALE_KEY));
+    if (Number.isFinite(localScale) && localScale >= 25) setScale(Math.min(175, localScale));
+  }, []);
 
   useEffect(() => {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -151,7 +168,7 @@ export default function Pult() {
           onChange={(e) => {
             const deg = Number(e.target.value);
             setPan(deg);
-            void apiPost('/pan', { deg }).catch(() => undefined);
+            void apiPost('/pan', { deg, speed: panSpeed }).catch(() => undefined);
           }}
         />
       </label>
